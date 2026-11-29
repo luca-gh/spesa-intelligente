@@ -1,5 +1,11 @@
 # Decisioni tecniche
 
+## Preferenza di variante per la lista — 29 novembre 2026
+
+preferred_variant è un testo facoltativo della richiesta generica, distinto dalla scheda esatta selezionata tramite barcode. Non viene dedotta dal nome o dalla marca. Scelta Qualsiasi variante = NULL; le richieste precedenti restano generiche. Il menu usa le varianti non vuote dei prodotti della marca scelta e filtra a sua volta i formati. Cambiare marca o prodotto azzera variante/formato; barcode conserva l’identità esatta e mostra la variante della scheda.
+
+add_shopping_product_variant ha nome distinto per mantenere la firma API precedente. Wrapper invoker e helper privato definer come il percorso già esistente delle liste, con identità, famiglia e corrispondenza prodotto/marca/variante verificati prima dell’inserimento atomico. Nessuna scrittura diretta sulle liste concessa. Prezzi, dettaglio marche e Modifica prezzo condividono matchesShoppingProduct, ora comprensivo della variante. Le aggregazioni generiche di ricette/piani e l’anteprima escludono righe con preferred_variant, evitando di estendere una preferenza manuale a esigenze non specificate.
+
 ## Un solo modulo Catalogo e nessun archivio — 25 novembre 2026
 
 Su richiesta dell’utente, l’archiviazione non è più una funzionalità. Ripristino dei flag legacy per tutte le entità, senza eliminare record o collegamenti; vincoli archived_at IS NULL per prodotti, negozi, ricette, piani e snapshot. Flag mantenuti per compatibilità dei vecchi SQL, non per nuove operazioni. La rimozione dalla lista conserva il comportamento richiesto in precedenza: quantità e acquisti non cancellati. set_record_archived diventa invoker e accetta soltanto shopping_list_items; nuova set_list_item_removed invoker usa helper privato definer con auth, famiglia, lock lista e versione verificati. Nessun nuovo definer pubblico o grant diretto sulle scritture lista.

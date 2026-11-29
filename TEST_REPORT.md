@@ -1,5 +1,13 @@
 # Rapporto test
 
+## Scelta variante nella lista — 29 novembre 2026
+
+- Lint, TypeScript, 129 test in 21 file e build PASS. Test dei vincoli combinati variante/marca/formato, assenza di ripiego su altre varianti, due scenari di prezzo e dettaglio per marca.
+- Suite browser completa: 246 PASS (101 desktop, 101 mobile Chromium, 44 WebKit iPad). Controlli segreti, backend e aggiornamento PWA PASS; nuova RPC esposta da PostgREST e negata ad anon con 401/42501. Il controllo PWA è stato eseguito dopo la conclusione della build.
+- SQL locale e Supabase reale PASS con rollback: preferenza salvata, varianti in righe distinte, combinazione variante/marca non disponibile respinta senza inserimento parziale o aumento versione, preferenza vietata sugli articoli liberi, API precedente invariata. Ricette (entrambe le RPC) e piano non ereditano la variante di una riga manuale. Isolamento famiglia, anon negato e wrapper pubblico invoker. Tutte le fixture annullate.
+- Nove nuovi casi browser verificati su desktop/mobile Chromium e WebKit iPad: menu alfabetico, formato coerente, prezzi distinti, persistenza e rimozione/ripristino, cambio marca/prodotto, errore recuperabile/offline, barcode esatto e nessuna preferenza obbligatoria. Axe e screenshot del modulo verificati.
+- Migrazione 20261129090654_shopping_variant_preference.sql allineata, 23 totali. 23 tabelle RLS e nove pubblicate. Advisor invariati: 18 definer pubblici preesistenti e protezione password disattivata; nessun nuovo avviso. Restano rinviati i test fisici iPad e multiaccount Auth/Realtime.
+
 ## Catalogo Modifica e archivio rimosso — 25 novembre 2026
 
 - 124 test in 20 file, lint, TypeScript e build PASS. Migrazione di prova da schema precedente: prodotti, supermercati, ricette, piani e snapshot resi disponibili senza perdere importi, ingredienti, pasti o contributi; articoli rimossi dalla lista rimangono rimossi, versioni dei piani invalidate.

@@ -372,8 +372,8 @@ export function Meals() {
     const proposed: Contribution[] = rows.map((r) => ({
       id: 'preview',
       itemId:
-        items.find((i) => i.generic_product_id === r.product_id && i.unit === r.unit)?.id ??
-        `new:${r.product_id}`,
+        items.find((i) => i.generic_product_id === r.product_id && !i.preferred_variant && i.unit === r.unit)
+          ?.id ?? `new:${r.product_id}`,
       origin: 'plan',
       originId: plan.id,
       quantity: r.quantity,
@@ -647,6 +647,7 @@ export function Meals() {
                     (i) =>
                       i.list_id === preview.listId &&
                       i.archived_at &&
+                      !i.preferred_variant &&
                       preview.rows.some((r) => r.product_id === i.generic_product_id && r.unit === i.unit),
                   )
                   .map((i) => (

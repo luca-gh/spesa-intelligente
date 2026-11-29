@@ -16,6 +16,7 @@ export function AddListItemForm({ listId }: { listId: string }) {
   const [productId, setProductId] = useState('')
   const [searchSelection, setSearchSelection] = useState('')
   const [brand, setBrand] = useState('')
+  const [variant, setVariant] = useState('')
   const [formatId, setFormatId] = useState('')
   const [exactId, setExactId] = useState('')
   const [name, setName] = useState('')
@@ -29,7 +30,16 @@ export function AddListItemForm({ listId }: { listId: string }) {
   const choices = listProductChoices(groups, search, searchSelection)
   const group = groups.find((g) => g.id === productId)
   const specific = data.specific_products.find((p) => p.id === exactId && !p.archived_at)
-  const candidates = group?.products.filter((p) => !brand || p.brand === brand) ?? []
+  const candidates =
+    group?.products.filter((p) => (!brand || p.brand === brand) && (!variant || p.variant === variant)) ?? []
+  const variants = [
+    ...new Set(
+      group?.products
+        .filter((p) => !brand || p.brand === brand)
+        .map((p) => p.variant)
+        .filter(Boolean),
+    ),
+  ].sort((a, b) => a.localeCompare(b, 'it'))
   const brands = [...new Set(group?.products.map((p) => p.brand).filter(Boolean))].sort((a, b) =>
     a.localeCompare(b, 'it'),
   )
@@ -62,6 +72,7 @@ export function AddListItemForm({ listId }: { listId: string }) {
       setProductId(next?.id ?? '')
       setSearchSelection(next?.id ?? '')
       setBrand(card?.brand ?? '')
+      setVariant(card?.variant ?? '')
       setFormatId(card?.package_quantity && card.package_unit ? card.id : '')
       setExactId(card?.id ?? '')
       if (exact) setSearch('')
@@ -116,7 +127,7 @@ export function AddListItemForm({ listId }: { listId: string }) {
       return
     }
     const saved = await act(() =>
-      rpc('add_shopping_product', {
+      rpc(variant && !specific ? 'add_shopping_product_variant' : 'add_shopping_product', {
         p_list: listId,
         p_name: group?.name ?? name.trim(),
         p_quantity: amount,
@@ -124,6 +135,7 @@ export function AddListItemForm({ listId }: { listId: string }) {
         p_generic: specific ? null : (group?.genericId ?? null),
         p_specific: specific?.id ?? null,
         p_brand: specific ? null : brand || null,
+        ...(variant && !specific ? { p_variant: variant } : {}),
         p_package_quantity: specific ? null : (format?.package_quantity ?? null),
         p_package_unit: specific ? null : (format?.package_unit ?? null),
       }),
@@ -139,7 +151,8 @@ export function AddListItemForm({ listId }: { listId: string }) {
       <ListBarcodePicker key={scanRevision} onSelect={(id) => chooseProduct(id)} />
       <form className="form item-form" aria-label="Aggiungi un articolo alla lista" onSubmit={save}>
         <p className="muted item-help">
-          Cerca per nome o marca. Il formato è facoltativo; puoi anche aggiungere un articolo libero.
+          Cerca per nome o marca. Marca, variante e formato sono facoltativi; puoi anche aggiungere un
+          articolo libero.
         </p>
         <SearchSelect
           className="catalog-product"
@@ -182,6 +195,7 @@ export function AddListItemForm({ listId }: { listId: string }) {
                   disabled={busy || !online}
                   onChange={(event) => {
                     setBrand(event.target.value)
+                    setVariant('')
                     setSearchSelection(group.id)
                     setFormatId('')
                     setExactId('')
@@ -199,6 +213,38 @@ export function AddListItemForm({ listId }: { listId: string }) {
                   <option value="">Qualsiasi marca</option>
                   {brands.map((b) => (
                     <option key={b}>{b}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {!!variants.length && (
+              <label className="field">
+                <span>Variante (facoltativa)</span>
+                <select
+                  aria-label="Variante (facoltativa)"
+                  value={variant}
+                  disabled={busy || !online}
+                  onChange={(event) => {
+                    const next = event.target.value
+                    setVariant(next)
+                    setFormatId('')
+                    setExactId('')
+                    setRequested('1')
+                    setUnit(
+                      bulkPriceUnit(
+                        data,
+                        group.products
+                          .filter((p) => (!brand || p.brand === brand) && (!next || p.variant === next))
+                          .map((p) => p.id),
+                      ) ?? 'conf',
+                    )
+                  }}
+                >
+                  <option value="">Qualsiasi variante</option>
+                  {variants.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -237,6 +283,7 @@ export function AddListItemForm({ listId }: { listId: string }) {
               <p className="muted item-help">
                 Selezionato dal barcode: {specific.name}
                 {specific.brand ? ` · ${specific.brand}` : ''} · {productFormat(specific)}.
+                {specific.variant ? ` Variante: ${specific.variant}.` : ''}
               </p>
             )}
             <button

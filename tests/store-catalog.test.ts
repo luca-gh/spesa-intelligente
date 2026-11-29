@@ -22,6 +22,11 @@ beforeAll(async () => {
     await db.exec(readFileSync('supabase/migrations/' + file, 'utf8'))
 }, 60000)
 afterAll(() => db.close())
+it('varianti nella lista: preferenze, ricette, piani e isolamento famiglie', async () => {
+  const result = await db.exec(readFileSync('supabase/tests/shopping_variant.sql', 'utf8'))
+  expect(result.at(-1)?.rows[0]).toMatchObject({ status: 'PASS' })
+  expect((await db.query('select id from households')).rows).toHaveLength(0)
+}, 60000)
 it('modifica prodotto e prezzi atomica, archivio disabilitato, rimozione lista e isolamento', async () => {
   const result = await db.exec(readFileSync('supabase/tests/catalog_edit_prices.sql', 'utf8'))
   expect(result.at(-1)?.rows[0]).toMatchObject({ status: 'PASS' })

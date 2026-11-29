@@ -1,6 +1,162 @@
 import { expect, test, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
+const variantCatalog = {
+  generic_products: [
+    { id: 'vg', name: 'Yogurt', canonical_unit: 'g', is_catalog_group: true },
+    { id: 'salt', name: 'Sale', canonical_unit: 'g' },
+  ],
+  specific_products: [
+    {
+      id: 'vv',
+      generic_product_id: 'vg',
+      name: 'Yogurt',
+      brand: 'A',
+      variant: 'Vaniglia',
+      package_quantity: '500',
+      package_unit: 'g',
+      barcode: '8000500037560',
+    },
+    {
+      id: 'vc',
+      generic_product_id: 'vg',
+      name: 'Yogurt',
+      brand: 'A',
+      variant: 'Cacao',
+      package_quantity: '250',
+      package_unit: 'g',
+      barcode: null,
+    },
+    {
+      id: 'vb',
+      generic_product_id: 'vg',
+      name: 'Yogurt',
+      brand: 'B',
+      variant: 'Vaniglia',
+      package_quantity: '500',
+      package_unit: 'g',
+      barcode: null,
+    },
+  ],
+  stores: [{ id: 'vs', name: 'Negozio varianti' }],
+  product_prices: [
+    { specific_product_id: 'vv', store_id: 'vs', price_amount: '4', discounted_price_amount: '3' },
+    { specific_product_id: 'vc', store_id: 'vs', price_amount: '1', discounted_price_amount: '0.50' },
+    { specific_product_id: 'vb', store_id: 'vs', price_amount: '5', discounted_price_amount: '2' },
+  ],
+}
+test('lista varianti: scelta alfabetica, formato coerente, prezzi e persistenza di varianti distinte', async ({
+  page,
+}) => {
+  const { itemRequests } = await login(page, false, variantCatalog)
+  await page.goto('/liste')
+  await chooseListProduct(page, 'Yogurt')
+  const variant = page.getByRole('combobox', { name: 'Variante (facoltativa)', exact: true })
+  await expect(variant.locator('option')).toHaveText(['Qualsiasi variante', 'Cacao', 'Vaniglia'])
+  await variant.selectOption('Vaniglia')
+  const format = page.getByRole('combobox', { name: 'Formato (facoltativo)', exact: true })
+  await expect(format.locator('option')).toHaveText(['Qualsiasi formato', '500 g'])
+  await format.selectOption({ label: '500 g' })
+  const a11y = await new AxeBuilder({ page }).include('.item-form').withTags(['wcag2a', 'wcag2aa']).analyze()
+  expect(a11y.violations.map((v) => v.id)).toEqual([])
+  await page
+    .getByRole('form', { name: 'Aggiungi un articolo alla lista' })
+    .screenshot({ path: 'test-results/list-variant-' + test.info().project.name + '.png' })
+  await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
+  const vanilla = page.getByRole('article', { name: 'Yogurt · Vaniglia', exact: true })
+  await expect(vanilla).toBeVisible()
+  expect(itemRequests[0]).toMatchObject({
+    p_variant: 'Vaniglia',
+    p_brand: null,
+    p_package_quantity: '500',
+    p_specific: null,
+  })
+  await expect(vanilla.getByRole('region', { name: 'Marca A', exact: true })).toContainText(/4,00\s*€/)
+  await expect(vanilla.getByRole('region', { name: 'Marca A', exact: true })).not.toContainText(/1,00\s*€/)
+  await chooseListProduct(page, 'Yogurt')
+  await variant.selectOption('Cacao')
+  await format.selectOption('vc')
+  await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
+  await expect(page.getByRole('article', { name: 'Yogurt · Cacao', exact: true })).toBeVisible()
+  const total = page.getByRole('table', { name: 'Confronto supermercati' }).getByRole('row').nth(1)
+  await expect(total.getByRole('cell').nth(1)).toContainText(/5,00\s*€/)
+  await expect(total.getByRole('cell').nth(3)).toContainText(/2,50\s*€/)
+  await page.reload()
+  await expect(vanilla).toBeVisible()
+  await vanilla.getByRole('button', { name: 'Rimuovi dalla lista Yogurt', exact: true }).click()
+  await page.getByLabel('Mostra articoli rimossi', { exact: true }).check()
+  await page
+    .locator('.data-row')
+    .filter({ hasText: 'Yogurt · Vaniglia' })
+    .getByRole('button', { name: 'Rimetti nella lista', exact: true })
+    .click()
+  await expect(vanilla).toBeVisible()
+  await page.getByLabel('Filtra articoli', { exact: true }).fill('Vaniglia')
+  await expect(vanilla).toBeVisible()
+})
+test('lista varianti: cambio marca o prodotto pulisce le preferenze, errore conserva la scelta', async ({
+  page,
+  context,
+}) => {
+  const { itemRequests } = await login(page, false, variantCatalog)
+  await page.goto('/liste')
+  await chooseListProduct(page, 'Yogurt')
+  const variant = page.getByRole('combobox', { name: 'Variante (facoltativa)', exact: true }),
+    brand = page.getByRole('combobox', { name: 'Marca (facoltativa)', exact: true })
+  await variant.selectOption('Cacao')
+  await brand.selectOption('B')
+  await expect(variant).toHaveValue('')
+  await expect(variant.locator('option')).toHaveText(['Qualsiasi variante', 'Vaniglia'])
+  await variant.selectOption('Vaniglia')
+  await chooseListProduct(page, 'Sale')
+  await expect(variant).toHaveCount(0)
+  await chooseListProduct(page, 'Yogurt')
+  await expect(brand).toHaveValue('')
+  await expect(variant).toHaveValue('')
+  await variant.selectOption('Cacao')
+  await page.route('**/rpc/add_shopping_product_variant', (route) =>
+    route.fulfill({ status: 503, json: { message: 'Non disponibile' } }),
+  )
+  await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Operazione non riuscita' })).toBeVisible()
+  await expect(variant).toHaveValue('Cacao')
+  expect(itemRequests).toHaveLength(0)
+  await context.setOffline(true)
+  await expect(variant).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Aggiungi', exact: true })).toBeDisabled()
+  await context.setOffline(false)
+  await page.unroute('**/rpc/add_shopping_product_variant')
+  await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
+  await expect(page.getByRole('article', { name: 'Yogurt · Cacao', exact: true })).toBeVisible()
+  await expect(variant).toHaveCount(0)
+  await chooseListProduct(page, 'Yogurt')
+  await variant.selectOption('Vaniglia')
+  await page.getByRole('button', { name: 'Scrivi un articolo libero', exact: true }).click()
+  await page.getByLabel('Nome per articolo libero').fill('Pane')
+  await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
+  expect(itemRequests.at(-1)?.p_variant).toBeUndefined()
+})
+test('lista varianti: barcode mantiene variante e scheda esatta, qualsiasi variante resta facoltativa', async ({
+  page,
+}) => {
+  const { itemRequests } = await login(page, false, variantCatalog)
+  await page.goto('/liste')
+  await page.getByText('Inserisci il barcode manualmente', { exact: true }).click()
+  await page.getByLabel('Barcode per la lista', { exact: true }).fill('8000500037560')
+  await page.getByRole('button', { name: 'Cerca barcode', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Variante (facoltativa)', exact: true })).toHaveValue(
+    'Vaniglia',
+  )
+  await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
+  expect(itemRequests[0]).toMatchObject({ p_specific: 'vv', p_generic: null })
+  expect(itemRequests[0].p_variant).toBeUndefined()
+  await expect(page.getByRole('article', { name: 'Yogurt · A · Vaniglia', exact: true })).toBeVisible()
+  await chooseListProduct(page, 'Yogurt')
+  await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
+  expect(itemRequests[1].p_variant).toBeUndefined()
+  await expect(page.getByRole('article', { name: 'Yogurt', exact: true })).toBeVisible()
+})
+
 test('prezzi doppi: modifica catalogo con prezzi precompilati e rimozioni indipendenti', async ({ page }) => {
   const { priceRequests, collections } = await login(page, false, {
     generic_products: [{ id: 'g', name: 'Uova', canonical_unit: 'pz', is_catalog_group: true }],
@@ -410,7 +566,11 @@ async function login(page: Page, populated = false, catalog: Record<string, unkn
             !deletedItems.has(r.item_id),
         )
       result = null
-    } else if (table === 'add_list_item' || table === 'add_shopping_product') {
+    } else if (
+      table === 'add_list_item' ||
+      table === 'add_shopping_product' ||
+      table === 'add_shopping_product_variant'
+    ) {
       const body = route.request().postDataJSON()
       itemRequests.push(body)
       const id = `item-new-${collections.shopping_list_items.length + 1}`
@@ -423,6 +583,7 @@ async function login(page: Page, populated = false, catalog: Record<string, unkn
         specific_product_id: body.p_specific,
         note: '',
         preferred_brand: body.p_brand ?? null,
+        preferred_variant: body.p_variant ?? null,
         preferred_package_quantity: body.p_package_quantity ?? null,
         preferred_package_unit: body.p_package_unit ?? null,
         created_at: '2026-11-14T13:00:00Z',

@@ -11,6 +11,7 @@ export function matchesShoppingProduct(item: RequestItem, product: Product) {
   )
     return false
   if (item.preferred_brand && product.brand !== item.preferred_brand) return false
+  if (item.preferred_variant && product.variant !== item.preferred_variant) return false
   try {
     return (
       !item.preferred_package_quantity ||

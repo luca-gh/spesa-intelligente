@@ -44,6 +44,8 @@ function ListDetail({ id }: { id: string }) {
   const discountEstimates = shoppingPrices(data, id, (item) => itemQuantity(item).remaining, true)
   const brandFor = (item: Item) =>
     data.specific_products.find((p) => p.id === item.specific_product_id)?.brand ?? item.preferred_brand
+  const variantFor = (item: Item) =>
+    data.specific_products.find((p) => p.id === item.specific_product_id)?.variant ?? item.preferred_variant
   const categoryFor = (item: Item) => {
     const specific = data.specific_products.find((s) => s.id === item.specific_product_id)
     const generic = data.generic_products.find(
@@ -72,6 +74,7 @@ function ListDetail({ id }: { id: string }) {
     const q = itemQuantity(item)
     const specific = data.specific_products.find((s) => s.id === item.specific_product_id)
     const brand = specific?.brand ?? item.preferred_brand
+    const variant = variantFor(item)
     const format =
       specific ??
       (item.preferred_package_quantity && item.preferred_package_unit
@@ -81,13 +84,14 @@ function ListDetail({ id }: { id: string }) {
       <article
         className="shopping-item"
         key={item.id}
-        aria-label={[item.name, brand].filter(Boolean).join(' · ')}
+        aria-label={[item.name, brand, variant].filter(Boolean).join(' · ')}
       >
         <div className="item-heading">
           <div className="item-text">
             <strong>
               <span>{item.name}</span>
               {brand && <span> · {brand}</span>}
+              {variant && <span> · {variant}</span>}
             </strong>
             <small>
               {q.remaining} {unitLabel(item.unit)} da acquistare
@@ -221,7 +225,7 @@ function ListDetail({ id }: { id: string }) {
         {sort === 'price' && store
           ? pending
               .filter((item) =>
-                [item.name, brandFor(item)]
+                [item.name, brandFor(item), variantFor(item)]
                   .filter(Boolean)
                   .join(' ')
                   .toLocaleLowerCase('it')
@@ -244,7 +248,7 @@ function ListDetail({ id }: { id: string }) {
               const rows = pending.filter(
                 (i) =>
                   (categoryFor(i)?.id ?? '') === group &&
-                  [i.name, brandFor(i)]
+                  [i.name, brandFor(i), variantFor(i)]
                     .filter(Boolean)
                     .join(' ')
                     .toLocaleLowerCase('it')
@@ -278,7 +282,7 @@ function ListDetail({ id }: { id: string }) {
             .filter((i) => i.list_id === id && i.archived_at)
             .map((item) => (
               <div className="data-row" key={item.id}>
-                <span>{[item.name, brandFor(item)].filter(Boolean).join(' · ')}</span>
+                <span>{[item.name, brandFor(item), variantFor(item)].filter(Boolean).join(' · ')}</span>
                 <button
                   type="button"
                   className="text-button"

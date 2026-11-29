@@ -1,5 +1,13 @@
 # Avanzamento
 
+## Variante nella lista della spesa — 29 novembre 2026
+
+Nuovo selettore Variante (facoltativa), tra marca e formato, con voci alfabetiche del prodotto scelto e filtro per marca. Qualsiasi variante conserva il confronto generico. Il formato mostra solo opzioni compatibili; cambi di marca/prodotto annullano preferenze precedenti, errore e offline conservano la scelta. Barcode mantiene scheda e variante esatte. Nella lista variante visibile e ricercabile, conservata dopo ricarica e rimozione/ripristino.
+
+preferred_variant nullable nelle righe della lista; nuova RPC invoker con helper privato validato per famiglia e combinazione prodotto/marca/variante. API precedente invariata. Prezzi interi/scontati, dettaglio marche e selettore Modifica prezzo rispettano la variante. Ricette e calendario aggiungono richieste generiche senza riutilizzare righe vincolate a varianti manuali, inclusa l’anteprima.
+
+Migrazione 20261129090654 applicata e allineata (23 totali). Probe SQL locale/remoto PASS, advisor invariati: 18 definer pubblici preesistenti, nessun nuovo avviso. 23 tabelle RLS e nove pubblicate invariati. 129 test in 21 file, nove nuovi casi browser su desktop/mobile/WebKit iPad; suite completa e rilascio verificati sul commit finale.
+
 ## Modifica unica e rimozione dell’archivio — 25 novembre 2026
 
 Nel Catalogo Modifica apre lo stesso modulo di Nuovo prodotto, con selezione del supermercato e prezzi intero/scontato precompilati. Salva prodotto registra metadati e prezzi del negozio scelto nella stessa transazione; vuoti rimuovono i prezzi selezionati, nessun negozio scelto conserva i prezzi. Gli altri negozi restano invariati. Tolti comando Prezzi e pannello prezzi separato dal Catalogo; editor prezzi dalla lista conservato. Anteprime €/kg/l/pz basate anche sul formato non ancora salvato e tolleranti a input incompleti.

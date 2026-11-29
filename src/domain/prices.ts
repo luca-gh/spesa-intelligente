@@ -2,6 +2,7 @@ import Decimal from 'decimal.js'
 import { convert, dateInZone, money, packages, type Unit } from './math'
 
 export interface Product {
+  variant?: string
   brand?: string
   id: string
   generic_product_id: string | null
@@ -38,6 +39,7 @@ export interface DiscountRule {
   excluded_product_ids: string[]
 }
 export interface RequestItem {
+  preferred_variant?: string | null
   preferred_brand?: string | null
   preferred_package_quantity?: string | null
   preferred_package_unit?: Unit | null
@@ -142,6 +144,7 @@ export function estimate(
       )
       const candidates: EstimateLine[] = []
       for (const product of options) {
+        if (item.preferred_variant && product.variant !== item.preferred_variant) continue
         if (item.preferred_brand && product.brand !== item.preferred_brand) continue
         if (item.preferred_package_quantity && item.preferred_package_unit) {
           if (!product.package_quantity || !product.package_unit) continue
