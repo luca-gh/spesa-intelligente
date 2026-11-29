@@ -1,5 +1,9 @@
 # Avanzamento
 
+## Ricerca per variante — 29 novembre 2026
+
+Ricerca della lista estesa alle varianti, con risultati distinti per prodotto/marca/variante e senza duplicati dovuti al formato. Selezione con compilazione automatica di nome, marca e variante; formato ancora facoltativo. Ricerca combinata, senza distinzione di maiuscole o accenti. Cambio manuale della variante aggiorna anche l’etichetta di selezione; nuova ricerca annulla le preferenze precedenti. Nessuna modifica al database.
+
 ## Variante nella lista della spesa — 29 novembre 2026
 
 Nuovo selettore Variante (facoltativa), tra marca e formato, con voci alfabetiche del prodotto scelto e filtro per marca. Qualsiasi variante conserva il confronto generico. Il formato mostra solo opzioni compatibili; cambi di marca/prodotto annullano preferenze precedenti, errore e offline conservano la scelta. Barcode mantiene scheda e variante esatte. Nella lista variante visibile e ricercabile, conservata dopo ricarica e rimozione/ripristino.

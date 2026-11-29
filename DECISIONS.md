@@ -1,5 +1,9 @@
 # Decisioni tecniche
 
+## Ricerca variante nella lista — 29 novembre 2026
+
+I suggerimenti di variante rappresentano una combinazione nome/marca/variante, indipendente dal formato. La selezione riutilizza la preferenza variante già supportata dalla lista, compilando anche nome e marca senza vincolare una singola scheda commerciale. Formati duplicati non moltiplicano i risultati; le marche diverse restano distinguibili. Nessuna marca viene inventata quando assente dal catalogo.
+
 ## Preferenza di variante per la lista — 29 novembre 2026
 
 preferred_variant è un testo facoltativo della richiesta generica, distinto dalla scheda esatta selezionata tramite barcode. Non viene dedotta dal nome o dalla marca. Scelta Qualsiasi variante = NULL; le richieste precedenti restano generiche. Il menu usa le varianti non vuote dei prodotti della marca scelta e filtra a sua volta i formati. Cambiare marca o prodotto azzera variante/formato; barcode conserva l’identità esatta e mostra la variante della scheda.

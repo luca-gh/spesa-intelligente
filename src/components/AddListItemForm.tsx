@@ -151,8 +151,8 @@ export function AddListItemForm({ listId }: { listId: string }) {
       <ListBarcodePicker key={scanRevision} onSelect={(id) => chooseProduct(id)} />
       <form className="form item-form" aria-label="Aggiungi un articolo alla lista" onSubmit={save}>
         <p className="muted item-help">
-          Cerca per nome o marca. Marca, variante e formato sono facoltativi; puoi anche aggiungere un
-          articolo libero.
+          Cerca per nome, marca o variante. Marca, variante e formato sono facoltativi; puoi anche aggiungere
+          un articolo libero.
         </p>
         <SearchSelect
           className="catalog-product"
@@ -168,11 +168,16 @@ export function AddListItemForm({ listId }: { listId: string }) {
               chooseProduct(choice.groupId, false)
               setSearchSelection(choice.value)
               setBrand(choice.brand ?? '')
+              setVariant(choice.variant ?? '')
               const bulk = bulkPriceUnit(
                 data,
                 groups
                   .find((g) => g.id === choice.groupId)
-                  ?.products.filter((p) => !choice.brand || p.brand === choice.brand)
+                  ?.products.filter(
+                    (p) =>
+                      (!choice.brand || p.brand === choice.brand) &&
+                      (!choice.variant || p.variant === choice.variant),
+                  )
                   .map((p) => p.id) ?? [],
               )
               if (bulk) setUnit(bulk)
@@ -180,8 +185,8 @@ export function AddListItemForm({ listId }: { listId: string }) {
           }}
           required={false}
           disabled={!groups.length}
-          placeholder="Scrivi il nome o la marca…"
-          helpText="Cerca per nome o marca e seleziona un risultato. Scegliendo una marca, viene mantenuta nella lista."
+          placeholder="Scrivi nome, marca o variante…"
+          helpText="Cerca per nome, marca o variante e seleziona un risultato. Scegliendo una variante vengono compilati anche prodotto e marca."
           emptyText="Nessun prodotto trovato. Puoi scrivere il nome qui sotto per aggiungere un articolo libero."
         />
         {group && (
@@ -227,6 +232,7 @@ export function AddListItemForm({ listId }: { listId: string }) {
                   onChange={(event) => {
                     const next = event.target.value
                     setVariant(next)
+                    setSearchSelection(group.id)
                     setFormatId('')
                     setExactId('')
                     setRequested('1')

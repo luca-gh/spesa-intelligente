@@ -16,6 +16,51 @@ const products = ['Nutella', 'Nutella', 'Altra marca'].map((brand, index) => ({
 }))
 const data = { ...emptyData, specific_products: products }
 const groups = listProductGroups(data)
+it('ricerca per variante: compila nome e marca, deduplica i formati e conserva la scelta', () => {
+  const variantGroups = listProductGroups({
+    ...emptyData,
+    specific_products: [
+      { ...products[0], id: 'a', name: 'Yogurt', brand: 'A', variant: 'Vaniglia' },
+      { ...products[1], id: 'b', name: 'Yogurt', brand: 'A', variant: 'Vaniglia' },
+      { ...products[2], id: 'c', name: 'Yogurt', brand: 'B', variant: 'Vaniglia' },
+      { ...products[0], id: 'd', name: 'Yogurt', brand: 'A', variant: 'Cacao' },
+    ],
+  })
+  const results = matchingChoices(listProductChoices(variantGroups, 'VAN'), 'VAN')
+  expect(results.map((c) => c.label)).toEqual(['Yogurt · A · Vaniglia', 'Yogurt · B · Vaniglia'])
+  const chosen = listProductChoices(variantGroups, 'yogurt b van').find(
+    (c) => matchingChoices([c], 'yogurt b van').length,
+  )!
+  expect(chosen).toMatchObject({ brand: 'B', variant: 'Vaniglia', groupId: variantGroups[0].id })
+  expect(listProductChoices(variantGroups, '', chosen.value).find((c) => c.value === chosen.value)).toEqual(
+    chosen,
+  )
+  expect(matchingChoices(listProductChoices(variantGroups, 'yogurt'), 'yogurt')).toMatchObject([
+    { label: 'Yogurt' },
+  ])
+  expect(matchingChoices(listProductChoices(variantGroups, 'yogurt'), 'yogurt')).toHaveLength(1)
+})
+it('varianti: accenti, più parole, metadati esatti e marca non inventata', () => {
+  const variantGroups = listProductGroups({
+    ...emptyData,
+    specific_products: [
+      { ...products[0], id: 'x', name: 'Caffè', brand: 'Aroma · Casa', variant: 'Intensità · 100%' },
+      { ...products[0], id: 'y', name: 'Caffè', brand: '', variant: 'Dolce' },
+    ],
+  })
+  const found = matchingChoices(
+    listProductChoices(variantGroups, 'CAFFE CASA INTENSITA'),
+    'CAFFE CASA INTENSITA',
+  )
+  expect(found).toHaveLength(1)
+  expect(
+    listProductChoices(variantGroups, '', found[0].value).find((c) => c.value === found[0].value),
+  ).toMatchObject({ brand: 'Aroma · Casa', variant: 'Intensità · 100%' })
+  expect(listProductChoices(variantGroups, 'dolce').find((c) => c.variant === 'Dolce')).toMatchObject({
+    label: 'Caffè · Dolce',
+    brand: '',
+  })
+})
 it('cerca il nome generico senza imporre una marca e cerca la marca senza imporre un formato', () => {
   expect(matchingChoices(listProductChoices(groups, 'crema'), 'crema')).toMatchObject([
     { label: 'Crema spalmabile', groupId: groups[0].id },

@@ -45,6 +45,82 @@ const variantCatalog = {
     { specific_product_id: 'vb', store_id: 'vs', price_amount: '5', discounted_price_amount: '2' },
   ],
 }
+
+test('ricerca variante: suggerimenti distinti per marca, compilazione automatica e persistenza', async ({
+  page,
+}) => {
+  const { itemRequests } = await login(page, false, variantCatalog)
+  await page.goto('/liste')
+  const search = page.getByRole('combobox', { name: 'Prodotto dal catalogo', exact: true })
+  await search.fill('VAN')
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveText([
+    'Yogurt · A · Vaniglia',
+    'Yogurt · B · Vaniglia',
+  ])
+  const chosen = page.getByRole('option', { name: 'Yogurt · B · Vaniglia', exact: true })
+  if (test.info().project.name === 'desktop') await chosen.click()
+  else await chosen.tap()
+  await expect(search).toHaveValue('Yogurt · B · Vaniglia')
+  await expect(page.getByRole('combobox', { name: 'Marca (facoltativa)', exact: true })).toHaveValue('B')
+  await expect(page.getByRole('combobox', { name: 'Variante (facoltativa)', exact: true })).toHaveValue(
+    'Vaniglia',
+  )
+  await expect(page.getByRole('combobox', { name: 'Formato (facoltativo)', exact: true })).toHaveValue('')
+  await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
+  expect(itemRequests[0]).toMatchObject({
+    p_name: 'Yogurt',
+    p_generic: 'vg',
+    p_specific: null,
+    p_brand: 'B',
+    p_variant: 'Vaniglia',
+    p_package_quantity: null,
+  })
+  const row = page.getByRole('article', { name: 'Yogurt · B · Vaniglia', exact: true })
+  await expect(row).toBeVisible()
+  await page.reload()
+  await expect(row).toBeVisible()
+  await search.fill('yogurt a cac')
+  await page.getByRole('option', { name: 'Yogurt · A · Cacao', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Marca (facoltativa)', exact: true })).toHaveValue('A')
+  await expect(page.getByRole('combobox', { name: 'Variante (facoltativa)', exact: true })).toHaveValue(
+    'Cacao',
+  )
+  await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
+  await expect(page.getByRole('article', { name: 'Yogurt · A · Cacao', exact: true })).toBeVisible()
+})
+test('ricerca variante: errore conserva marca e variante, cambio manuale o ricerca annulla etichette precedenti', async ({
+  page,
+}) => {
+  const { itemRequests } = await login(page, false, variantCatalog)
+  await page.goto('/liste')
+  const search = page.getByRole('combobox', { name: 'Prodotto dal catalogo', exact: true })
+  await search.fill('vaniglia')
+  await page.getByRole('option', { name: 'Yogurt · A · Vaniglia', exact: true }).click()
+  await page.route('**/rpc/add_shopping_product_variant', (route) =>
+    route.fulfill({ status: 503, json: { message: 'Non disponibile' } }),
+  )
+  await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Operazione non riuscita' })).toBeVisible()
+  await expect(search).toHaveValue('Yogurt · A · Vaniglia')
+  await expect(page.getByRole('combobox', { name: 'Marca (facoltativa)', exact: true })).toHaveValue('A')
+  await expect(page.getByRole('combobox', { name: 'Variante (facoltativa)', exact: true })).toHaveValue(
+    'Vaniglia',
+  )
+  expect(itemRequests).toHaveLength(0)
+  await page.getByRole('combobox', { name: 'Variante (facoltativa)', exact: true }).selectOption('Cacao')
+  await expect(search).toHaveValue('Yogurt')
+  await page.unroute('**/rpc/add_shopping_product_variant')
+  await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
+  expect(itemRequests[0]).toMatchObject({ p_brand: 'A', p_variant: 'Cacao' })
+  await search.fill('van')
+  await page.getByRole('option', { name: 'Yogurt · B · Vaniglia', exact: true }).click()
+  await search.fill('Sale')
+  await page.getByRole('option', { name: 'Sale', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Variante (facoltativa)', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
+  expect(itemRequests.at(-1)?.p_variant).toBeUndefined()
+  expect(itemRequests.at(-1)?.p_brand).toBeNull()
+})
 test('lista varianti: scelta alfabetica, formato coerente, prezzi e persistenza di varianti distinte', async ({
   page,
 }) => {

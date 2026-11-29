@@ -117,7 +117,7 @@ export function listProductChoices(
   selectedValue = '',
 ) {
   const terms = query.trim().split(/\s+/).filter(Boolean)
-  const choices: (SearchChoice & { groupId: string; brand?: string })[] = []
+  const choices: (SearchChoice & { groupId: string; brand?: string; variant?: string })[] = []
   for (const group of groups) {
     choices.push({ value: group.id, groupId: group.id, label: group.name, sortLabel: group.name })
     for (const brand of new Set(group.products.map((p) => p.brand).filter(Boolean))) {
@@ -131,6 +131,26 @@ export function listProductChoices(
           groupId: group.id,
           brand,
           label: `${group.name} · ${brand}`,
+          sortLabel: group.name,
+        })
+    }
+    const seenVariants = new Set<string>()
+    for (const product of group.products) {
+      if (!product.variant) continue
+      const key = JSON.stringify([product.brand, product.variant])
+      if (seenVariants.has(key)) continue
+      seenVariants.add(key)
+      const value = `variant:${group.id}:${encodeURIComponent(key)}`
+      if (
+        value === selectedValue ||
+        terms.some((term) => matchingChoices([{ value, label: product.variant }], term).length)
+      )
+        choices.push({
+          value,
+          groupId: group.id,
+          brand: product.brand,
+          variant: product.variant,
+          label: [group.name, product.brand, product.variant].filter(Boolean).join(' · '),
           sortLabel: group.name,
         })
     }

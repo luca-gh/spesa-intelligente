@@ -1,5 +1,11 @@
 # Rapporto test
 
+## Ricerca per variante — 29 novembre 2026
+
+- Lint, TypeScript, 131 test in 21 file e build PASS. Ricerca combinata nome/marca/variante, accenti, corrispondenze parziali, metadati esatti, assenza di marca e deduplicazione dei formati verificati.
+- 27 casi browser mirati su desktop/mobile Chromium e WebKit iPad: 26 PASS alla prima esecuzione; il caso preesistente di rimozione/ripristino varianti ha superato il timeout totale di 30 secondi sotto carico e, ripetuto da solo senza modifiche, è passato in 8,4 secondi. Sei nuove esecuzioni verificano selezione anche tramite tocco, compilazione automatica nome/marca/variante, formato libero, persistenza, errore recuperabile e cambio manuale/nuova ricerca senza dati residui.
+- Controlli segreti e aggiornamento PWA PASS. Modifica solo frontend; nessuna migrazione o scrittura sui dati reali. I test browser usano fixture e non sostituiscono i collaudi fisici e multiaccount già rinviati.
+
 ## Scelta variante nella lista — 29 novembre 2026
 
 - Lint, TypeScript, 129 test in 21 file e build PASS. Test dei vincoli combinati variante/marca/formato, assenza di ripiego su altre varianti, due scenari di prezzo e dettaglio per marca.

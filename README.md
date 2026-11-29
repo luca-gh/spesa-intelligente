@@ -14,6 +14,8 @@ Nel Catalogo **Modifica** consente anche di inserire e aggiornare i prezzi dei s
 
 ## Avvio locale
 
+Nella lista la ricerca accetta **nome, marca o variante**, anche combinati. Selezionare un suggerimento di variante compila automaticamente nome, marca e variante; il formato resta facoltativo. Le varianti omonime di marche diverse compaiono come risultati distinti.
+
 Una sola lista della spesa per famiglia, aperta direttamente all’avvio al posto della Home. Menu principale e barra inferiore nello stesso ordine: **Lista della spesa, Catalogo, Ricette, Pasti, Supermercati**. La lista occupa la prima posizione; Nel menu secondario resta Impostazioni; la scansione è integrata in Catalogo e lista. Il confronto dei costi si apre nei Supermercati. Il percorso iniziale `/` porta a `/liste`, mantenendo validi anche i vecchi collegamenti `/liste/...`. Ricette, pasti e confronto prezzi usano automaticamente la lista condivisa. Nessun comando per creare, duplicare, rinominare, completare o archiviare liste; gli articoli restano gestibili con i vincoli dello storico. Inizializzazione idempotente con RLS e vincolo UNIQUE per famiglia, anche per accessi concorrenti.
 
 La migrazione `20261115115132_single_shopping_list.sql` conserva gli identificativi e i dati collegati. Nel progetto corrente nessun dato modificato; su altre installazioni con liste multiple la migrazione si interrompe prima delle modifiche, richiedendo una riconciliazione esplicita.
