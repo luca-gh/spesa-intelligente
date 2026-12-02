@@ -1,5 +1,11 @@
 # Avanzamento
 
+## Prezzi visibili e ordinamento catalogo — 2 dicembre 2026
+
+Catalogo e dettagli della lista nascondono i negozi privi di entrambi i prezzi; zero e prezzo solo scontato restano visibili. Anche i totali della lista nascondono negozi senza alcun importo stimabile. Editor e selettori mantengono tutti i negozi, compresi quelli senza prezzi. Il confronto completo nei Supermercati resta disponibile.
+
+Tabella catalogo ordinabile tramite intestazioni Prodotto, Marca e Categoria, in entrambe le direzioni, con aria-sort. Ordine iniziale per nome, confronto italiano e numerico, nomi come spareggio per marca/categoria. Ricerca e modifica preservate. Nessuna migrazione o modifica ai prezzi memorizzati.
+
 ## Ricerca per variante — 29 novembre 2026
 
 Ricerca della lista estesa alle varianti, con risultati distinti per prodotto/marca/variante e senza duplicati dovuti al formato. Selezione con compilazione automatica di nome, marca e variante; formato ancora facoltativo. Ricerca combinata, senza distinzione di maiuscole o accenti. Cambio manuale della variante aggiorna anche l’etichetta di selezione; nuova ricerca annulla le preferenze precedenti. Nessuna modifica al database.

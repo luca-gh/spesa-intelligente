@@ -1129,13 +1129,11 @@ test('prezzi marche: prodotto generico mostra ogni marca e ogni negozio con tota
   const article = page.getByRole('article', { name: 'Crema spalmabile', exact: true })
   const nutella = article.getByRole('region', { name: 'Marca Nutella', exact: true })
   const other = article.getByRole('region', { name: 'Marca Altra marca', exact: true })
-  await expect(nutella.locator('dt')).toHaveText(['Negozio A', 'Negozio B', 'Negozio C'])
+  await expect(nutella.locator('dt')).toHaveText(['Negozio A', 'Negozio B'])
   await expect(nutella.locator('.item-prices > div').filter({ hasText: 'Negozio A' })).toContainText(
     /4,00\s*€/,
   )
-  await expect(
-    nutella.locator('.item-prices > div').filter({ hasText: 'Negozio C' }).locator('dd'),
-  ).toHaveText(/^-\s*Prezzo scontato:\s*-$/)
+  await expect(nutella.locator('.item-prices > div').filter({ hasText: 'Negozio C' })).toHaveCount(0)
   await expect(other.locator('.item-prices > div').filter({ hasText: 'Negozio A' })).toContainText(/1,00\s*€/)
   await expect(other.locator('.item-prices > div').filter({ hasText: 'Negozio C' })).toContainText(/0,40\s*€/)
   const total = page
@@ -1604,9 +1602,7 @@ test('lista marca: cerca Nutella, salva nome e marca esatta senza imporre il for
   await expect(
     article.locator('.item-prices > div').filter({ hasText: 'Negozio B' }).locator('dd'),
   ).toHaveText(/5,00\s*€/)
-  await expect(
-    article.locator('.item-prices > div').filter({ hasText: 'Negozio C' }).locator('dd'),
-  ).toHaveText(/^-\s*Prezzo scontato:\s*-$/)
+  await expect(article.locator('.item-prices > div').filter({ hasText: 'Negozio C' })).toHaveCount(0)
   await expect(article.locator('.item-prices')).not.toContainText('Negozio archiviato')
   const accessibility = await new AxeBuilder({ page })
     .include('main.content')
@@ -1729,7 +1725,10 @@ test('lista prezzi: totali e prezzi articolo si aggiornano con quantità, rimozi
   await expect(summary.getByRole('row').filter({ hasText: 'Negozio A' })).toContainText('1/2')
   await page.getByLabel('Filtra articoli', { exact: true }).fill('')
   await page.getByRole('button', { name: 'Rimuovi dalla lista Crema spalmabile', exact: true }).click()
-  await expect(totalA).toContainText('-')
+  await expect(summary).toHaveCount(0)
+  await expect(
+    page.getByText('Nessun prezzo disponibile per gli articoli in lista.', { exact: true }),
+  ).toBeVisible()
   await page.getByLabel('Mostra articoli rimossi', { exact: true }).check()
   await page
     .locator('.data-row')
@@ -1883,10 +1882,10 @@ test('catalogo prezzi: colonne ordinate, supermercati impilati e aggiunta dirett
   ])
   const row = table.locator('tr[data-product-id="nut-small"]')
   const prices = row.locator('.catalog-store-prices')
-  await expect(prices.locator('dt')).toHaveText(['Negozio A', 'Negozio B', 'Negozio C'])
+  await expect(prices.locator('dt')).toHaveText(['Negozio A', 'Negozio B'])
   await expect(prices.locator('dd').first()).toContainText(/4,00\s*€/)
   await expect(prices.locator('dd small').first()).toHaveText(/10,00\s*€\/kg/)
-  await expect(prices.locator('dd').last()).toHaveText(/^-\s*Prezzo scontato:\s*-$/)
+  await expect(prices.locator('dd').last()).toContainText(/5,00\s*€/)
   const positions = await prices
     .locator('dt')
     .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().top))
@@ -2044,7 +2043,7 @@ test('lista prezzi: euro al litro, salvataggio offline bloccato e articolo liber
   const free = page.getByRole('article', { name: 'Latte', exact: true })
   await free.getByRole('button', { name: 'Modifica prezzo', exact: true }).click()
   await expect(free).toContainText('Per registrare un prezzo aggiungi prima il prodotto')
-  await expect(free.locator('.item-prices dd')).toHaveText(/^-\s*Prezzo scontato:\s*-$/)
+  await expect(free.locator('.item-prices')).toHaveCount(0)
   await chooseListProduct(page, 'Latte test', 'Latte test')
   await page.getByRole('textbox', { name: 'Quantità', exact: true }).fill('2')
   await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
@@ -3312,7 +3311,7 @@ test('lista: articoli prima del modulo, rimozione diretta e ripristino senza pre
   await expect.poll(() => itemRequests.length).toBe(1)
 })
 
-test('catalogo: ordine alfabetico automatico senza selettore', async ({ page }) => {
+test('catalogo: ordine iniziale alfabetico e ricerca', async ({ page }) => {
   await login(page, false, productCatalog)
   await page.goto('/catalogo')
   const names = page.locator('tbody tr td:first-child')
@@ -4276,4 +4275,83 @@ test('permesso fotocamera negato offre inserimento manuale', async ({ page }) =>
     page.getByText('Fotocamera non disponibile o permesso negato.', { exact: false }),
   ).toBeVisible()
   await expect(page.getByLabel('EAN-8 / EAN-13 (facoltativo)', { exact: true })).toBeVisible()
+})
+
+test('catalogo prezzi: nasconde negozi senza prezzi, conserva zero e solo scontato e tutti gli editor', async ({
+  page,
+}) => {
+  await login(page, false, {
+    ...spreadCatalog,
+    product_prices: [
+      { specific_product_id: 'nut-small', store_id: 'a', price_amount: '0' },
+      { specific_product_id: 'nut-small', store_id: 'b', price_amount: null, discounted_price_amount: '2' },
+    ],
+  })
+  await page.goto('/catalogo')
+  const row = page.locator('tr[data-product-id="nut-small"]')
+  await expect(row.locator('.catalog-store-prices dt')).toHaveText(['Negozio A', 'Negozio B'])
+  await expect(row.locator('.catalog-store-prices')).toContainText('0,00')
+  await row.getByRole('button', { name: 'Modifica', exact: true }).click()
+  await expect(page.locator('select[name="initial_store"] option')).toContainText([
+    'Non modificare i prezzi',
+    'Negozio A',
+    'Negozio B',
+    'Negozio C',
+  ])
+  await row.getByRole('button', { name: 'Aggiungi alla lista', exact: true }).click()
+  await page.goto('/liste')
+  const article = page.getByRole('article', { name: 'Crema spalmabile · Nutella', exact: true })
+  await expect(article.locator('.item-prices dt')).toHaveText(['Negozio A', 'Negozio B'])
+  const totals = page.getByRole('table', { name: 'Confronto supermercati' })
+  await expect(totals.getByRole('row').filter({ hasText: 'Negozio C' })).toHaveCount(0)
+  await expect(totals.getByRole('row').filter({ hasText: 'Negozio B' })).toContainText('2,00')
+  await article.getByRole('button', { name: 'Modifica prezzo', exact: true }).click()
+  await expect(article.getByRole('row', { name: 'Prezzo presso Negozio C', exact: true })).toBeVisible()
+})
+
+test('catalogo prezzi: ordina per nome marca e categoria in entrambe le direzioni, mantiene filtro e modifica', async ({
+  page,
+}) => {
+  await login(page, false, {
+    categories: [
+      { id: 'fr', name: 'Frutta', sort_order: 0 },
+      { id: 'be', name: 'Bevande', sort_order: 1 },
+    ],
+    generic_products: [
+      { id: 'g1', name: 'Mele', category_id: 'fr', is_catalog_group: true },
+      { id: 'g2', name: 'Acqua', category_id: 'be', is_catalog_group: true },
+      { id: 'g3', name: 'Pere', category_id: 'fr', is_catalog_group: true },
+    ],
+    specific_products: [
+      { id: 'p1', name: 'Mele', brand: 'Alfa', generic_product_id: 'g1' },
+      { id: 'p2', name: 'Acqua', brand: 'Zeta', generic_product_id: 'g2' },
+      { id: 'p3', name: 'Pere', brand: 'Beta', generic_product_id: 'g3' },
+    ],
+  })
+  await page.goto('/catalogo')
+  const names = page.locator('.catalog-products tbody td:first-child strong')
+  await expect(names).toHaveText(['Acqua', 'Mele', 'Pere'])
+  await page.getByRole('button', { name: 'Marca', exact: true }).click()
+  await expect(names).toHaveText(['Mele', 'Pere', 'Acqua'])
+  await page.getByRole('button', { name: 'Marca', exact: true }).click()
+  await expect(names).toHaveText(['Acqua', 'Pere', 'Mele'])
+  await expect(page.getByRole('columnheader', { name: 'Marca', exact: true })).toHaveAttribute(
+    'aria-sort',
+    'descending',
+  )
+  await page.getByRole('button', { name: 'Categoria', exact: true }).click()
+  await expect(names).toHaveText(['Acqua', 'Mele', 'Pere'])
+  await page.getByRole('button', { name: 'Categoria', exact: true }).click()
+  await expect(names).toHaveText(['Mele', 'Pere', 'Acqua'])
+  await page.getByLabel('Cerca prodotto, marca o barcode').fill('Alfa')
+  await expect(names).toHaveText(['Mele'])
+  await page
+    .locator('tr[data-product-id="p1"]')
+    .getByRole('button', { name: 'Modifica', exact: true })
+    .click()
+  await expect(page.locator('input[name="name"]').first()).toHaveValue('Mele')
+  await page.getByLabel('Cerca prodotto, marca o barcode').fill('')
+  await page.getByRole('button', { name: 'Prodotto', exact: true }).click()
+  await page.getByRole('button', { name: 'Prodotto', exact: true }).click()
+  await expect(names).toHaveText(['Pere', 'Mele', 'Acqua'])
 })

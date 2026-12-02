@@ -25,6 +25,13 @@ export function CurrentPriceComparison({
   if (!items.some((i) => Number(i.quantity) > 0))
     return <p>Aggiungi articoli alla lista per confrontare i supermercati.</p>
   if (!estimates.length) return <p>Aggiungi un supermercato per confrontare i prezzi.</p>
+  const visibleEstimates = estimates.filter(
+    (estimate) =>
+      !compact ||
+      estimate.known ||
+      discountEstimates.find((discount) => discount.storeId === estimate.storeId)?.known,
+  )
+  if (!visibleEstimates.length) return <p>Nessun prezzo disponibile per gli articoli in lista.</p>
   return (
     <div className="current-comparison">
       <p className="muted">
@@ -49,7 +56,7 @@ export function CurrentPriceComparison({
             </tr>
           </thead>
           <tbody>
-            {estimates.map((estimate) => (
+            {visibleEstimates.map((estimate) => (
               <tr key={estimate.storeId}>
                 <td>
                   {data.stores.find((s) => s.id === estimate.storeId)?.name}

@@ -1,5 +1,9 @@
 # Decisioni tecniche
 
+## Visualizzazione prezzi e ordinamento — 2 dicembre 2026
+
+La visibilità dei negozi è un filtro di presentazione: entrambi gli importi assenti nascondono il negozio, mentre zero o un solo scenario noto lo mantengono. Nella lista si controllano gli importi stimabili della richiesta, rispettando marca, variante, formato e quantità. I totali compatti nascondono negozi senza prezzi noti in entrambi gli scenari, senza alterare calcolo, copertura o confronto completo. Gli editor non filtrano i negozi. Ordinamento locale del catalogo tramite intestazioni accessibili; il nome resta lo spareggio stabile per marca e categoria e l’ordine iniziale.
+
 ## Ricerca variante nella lista — 29 novembre 2026
 
 I suggerimenti di variante rappresentano una combinazione nome/marca/variante, indipendente dal formato. La selezione riutilizza la preferenza variante già supportata dalla lista, compilando anche nome e marca senza vincolare una singola scheda commerciale. Formati duplicati non moltiplicano i risultati; le marche diverse restano distinguibili. Nessuna marca viene inventata quando assente dal catalogo.

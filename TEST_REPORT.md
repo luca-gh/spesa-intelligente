@@ -1,5 +1,11 @@
 # Rapporto test
 
+## Prezzi visibili e ordinamento catalogo — 2 dicembre 2026
+
+- Lint, TypeScript, 131 test in 21 file e build PASS. Controlli segreti e aggiornamento PWA PASS. Nessuna migrazione o scrittura sui dati di produzione.
+- Nuovi casi browser per entrambi i sensi di ordinamento nome/marca/categoria, aria-sort, filtro e modifica del prodotto; visibilità di zero e solo scontato, negozi vuoti nascosti nel catalogo/dettaglio/totali lista e ancora accessibili negli editor. Desktop, mobile Chromium e WebKit iPad.
+- Aggiornate le aspettative precedenti sui trattini e sul totale senza prezzi. Nella prima esecuzione una nuova aspettativa riportava un’etichetta errata del selettore editor: corretta e ripetuta PASS nei tre profili. Un caso iPad preesistente ha superato il timeout totale sotto carico: ripetuto con due worker, PASS in 9,8 secondi. Nessun nuovo collaudo fisico o multiaccount.
+
 ## Ricerca per variante — 29 novembre 2026
 
 - Lint, TypeScript, 131 test in 21 file e build PASS. Ricerca combinata nome/marca/variante, accenti, corrispondenze parziali, metadati esatti, assenza di marca e deduplicazione dei formati verificati.
