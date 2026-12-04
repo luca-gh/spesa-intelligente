@@ -16,9 +16,14 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile', use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium' } },
     {
+      name: 'iphone-webkit',
+      use: { ...devices['iPhone 13'], browserName: 'webkit' },
+      grep: /lista compatta:/,
+    },
+    {
       name: 'ipad-webkit',
       use: { ...devices['iPad (gen 7)'], browserName: 'webkit' },
-      grep: /ricerca variante:|lista varianti:|archivio rimosso:|prezzi doppi:|prezzi sfusi:|autocomplete:|lista autocomplete:|touch selettore:|lista preferenze:|catalogo prezzi:|categorie negozi:|confronto attuale:|lista marca:|lista prezzi:|supermercato modifica:|opzioni lista:|alternative ricetta:|scanner rimosso|catalogo categorie:|prezzi marche:|calendario spesa:/,
+      grep: /lista compatta:|ricerca variante:|lista varianti:|archivio rimosso:|prezzi doppi:|prezzi sfusi:|autocomplete:|lista autocomplete:|touch selettore:|lista preferenze:|catalogo prezzi:|categorie negozi:|confronto attuale:|lista marca:|lista prezzi:|supermercato modifica:|opzioni lista:|alternative ricetta:|scanner rimosso|catalogo categorie:|prezzi marche:|calendario spesa:/,
     },
   ],
 })

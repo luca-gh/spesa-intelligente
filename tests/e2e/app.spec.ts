@@ -1,5 +1,17 @@
 import { expect, test, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+test.beforeEach(async ({ page }, info) => {
+  if (info.title.startsWith('lista compatta:')) return
+  await page.addInitScript(() => {
+    new MutationObserver(() =>
+      document
+        .querySelectorAll<HTMLDetailsElement>('.shopping-item-details:not([open])')
+        .forEach((details) => {
+          details.open = true
+        }),
+    ).observe(document, { childList: true, subtree: true })
+  })
+})
 
 const variantCatalog = {
   generic_products: [
@@ -96,7 +108,7 @@ test('ricerca variante: errore conserva marca e variante, cambio manuale o ricer
   const search = page.getByRole('combobox', { name: 'Prodotto dal catalogo', exact: true })
   await search.fill('vaniglia')
   await page.getByRole('option', { name: 'Yogurt · A · Vaniglia', exact: true }).click()
-  await page.route('**/rpc/add_shopping_product_variant', (route) =>
+  await page.route('**/rpc/save_shopping_item', (route) =>
     route.fulfill({ status: 503, json: { message: 'Non disponibile' } }),
   )
   await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
@@ -109,7 +121,7 @@ test('ricerca variante: errore conserva marca e variante, cambio manuale o ricer
   expect(itemRequests).toHaveLength(0)
   await page.getByRole('combobox', { name: 'Variante (facoltativa)', exact: true }).selectOption('Cacao')
   await expect(search).toHaveValue('Yogurt')
-  await page.unroute('**/rpc/add_shopping_product_variant')
+  await page.unroute('**/rpc/save_shopping_item')
   await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
   expect(itemRequests[0]).toMatchObject({ p_brand: 'A', p_variant: 'Cacao' })
   await search.fill('van')
@@ -118,7 +130,7 @@ test('ricerca variante: errore conserva marca e variante, cambio manuale o ricer
   await page.getByRole('option', { name: 'Sale', exact: true }).click()
   await expect(page.getByRole('combobox', { name: 'Variante (facoltativa)', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
-  expect(itemRequests.at(-1)?.p_variant).toBeUndefined()
+  expect(itemRequests.at(-1)?.p_variant).toBeNull()
   expect(itemRequests.at(-1)?.p_brand).toBeNull()
 })
 test('lista varianti: scelta alfabetica, formato coerente, prezzi e persistenza di varianti distinte', async ({
@@ -190,7 +202,7 @@ test('lista varianti: cambio marca o prodotto pulisce le preferenze, errore cons
   await expect(brand).toHaveValue('')
   await expect(variant).toHaveValue('')
   await variant.selectOption('Cacao')
-  await page.route('**/rpc/add_shopping_product_variant', (route) =>
+  await page.route('**/rpc/save_shopping_item', (route) =>
     route.fulfill({ status: 503, json: { message: 'Non disponibile' } }),
   )
   await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
@@ -201,7 +213,7 @@ test('lista varianti: cambio marca o prodotto pulisce le preferenze, errore cons
   await expect(variant).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Aggiungi', exact: true })).toBeDisabled()
   await context.setOffline(false)
-  await page.unroute('**/rpc/add_shopping_product_variant')
+  await page.unroute('**/rpc/save_shopping_item')
   await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
   await expect(page.getByRole('article', { name: 'Yogurt · Cacao', exact: true })).toBeVisible()
   await expect(variant).toHaveCount(0)
@@ -210,7 +222,7 @@ test('lista varianti: cambio marca o prodotto pulisce le preferenze, errore cons
   await page.getByRole('button', { name: 'Scrivi un articolo libero', exact: true }).click()
   await page.getByLabel('Nome per articolo libero').fill('Pane')
   await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
-  expect(itemRequests.at(-1)?.p_variant).toBeUndefined()
+  expect(itemRequests.at(-1)?.p_variant).toBeNull()
 })
 test('lista varianti: barcode mantiene variante e scheda esatta, qualsiasi variante resta facoltativa', async ({
   page,
@@ -225,11 +237,11 @@ test('lista varianti: barcode mantiene variante e scheda esatta, qualsiasi varia
   )
   await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
   expect(itemRequests[0]).toMatchObject({ p_specific: 'vv', p_generic: null })
-  expect(itemRequests[0].p_variant).toBeUndefined()
+  expect(itemRequests[0].p_variant).toBeNull()
   await expect(page.getByRole('article', { name: 'Yogurt · A · Vaniglia', exact: true })).toBeVisible()
   await chooseListProduct(page, 'Yogurt')
   await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
-  expect(itemRequests[1].p_variant).toBeUndefined()
+  expect(itemRequests[1].p_variant).toBeNull()
   await expect(page.getByRole('article', { name: 'Yogurt', exact: true })).toBeVisible()
 })
 
@@ -645,10 +657,38 @@ async function login(page: Page, populated = false, catalog: Record<string, unkn
     } else if (
       table === 'add_list_item' ||
       table === 'add_shopping_product' ||
-      table === 'add_shopping_product_variant'
+      table === 'add_shopping_product_variant' ||
+      table === 'save_shopping_item'
     ) {
       const body = route.request().postDataJSON()
       itemRequests.push(body)
+      if (body.p_item) {
+        const existing = (collections.shopping_list_items as Record<string, unknown>[]).find(
+          (i) => i.id === body.p_item,
+        )!
+        Object.assign(existing, {
+          name: body.p_name,
+          unit: body.p_unit,
+          generic_product_id: body.p_generic,
+          specific_product_id: body.p_specific,
+          preferred_brand: body.p_brand,
+          preferred_variant: body.p_variant,
+          preferred_package_quantity: body.p_package_quantity,
+          preferred_package_unit: body.p_package_unit,
+          category_id: body.p_category,
+          note: body.p_note,
+        })
+        const contributions = (collections.list_item_contributions as Record<string, unknown>[]).filter(
+          (c) => c.item_id === body.p_item,
+        )
+        const total = contributions.reduce((sum, c) => sum + Number(c.requested_quantity), 0)
+        for (const contribution of contributions)
+          contribution.requested_quantity = String(
+            (Number(contribution.requested_quantity) * Number(body.p_quantity)) / total,
+          )
+        await route.fulfill({ json: body.p_item })
+        return
+      }
       const id = `item-new-${collections.shopping_list_items.length + 1}`
       ;(collections.shopping_list_items as Record<string, unknown>[]).push({
         id,
@@ -657,7 +697,8 @@ async function login(page: Page, populated = false, catalog: Record<string, unkn
         unit: body.p_unit,
         generic_product_id: body.p_generic,
         specific_product_id: body.p_specific,
-        note: '',
+        note: body.p_note ?? '',
+        category_id: body.p_category ?? null,
         preferred_brand: body.p_brand ?? null,
         preferred_variant: body.p_variant ?? null,
         preferred_package_quantity: body.p_package_quantity ?? null,
@@ -1655,7 +1696,7 @@ test('lista marca: cambio ricerca elimina la marca e un errore di salvataggio co
   await expect.poll(() => itemRequests.length).toBe(1)
   expect(itemRequests[0]).toMatchObject({ p_generic: 'milk-g', p_brand: null })
   let fail = true
-  await page.route('**/rest/v1/rpc/add_shopping_product', async (route) => {
+  await page.route('**/rest/v1/rpc/save_shopping_item', async (route) => {
     if (fail) {
       fail = false
       await route.fulfill({ status: 503, json: { message: 'Fixture unavailable' } })
@@ -1708,8 +1749,8 @@ test('lista prezzi: totali e prezzi articolo si aggiornano con quantità, rimozi
   const totalA = summary.getByRole('row').filter({ hasText: 'Negozio A' }).getByRole('cell').nth(1)
   await expect(totalA).toHaveText(/4,00\s*€/)
   const article = page.getByRole('article', { name: 'Crema spalmabile · Nutella', exact: true })
-  await article.getByRole('button', { name: 'Modifica quantità', exact: true }).click()
-  await article.getByLabel('Quantità manuale', { exact: true }).fill('2')
+  await article.getByRole('button', { name: 'Modifica prodotto', exact: true }).click()
+  await article.getByLabel('Quantità', { exact: true }).fill('2')
   await article.getByRole('button', { name: 'Salva', exact: true }).click()
   await expect(totalA).toHaveText(/8,00\s*€/)
   await expect(
@@ -1902,15 +1943,15 @@ test('catalogo prezzi: colonne ordinate, supermercati impilati e aggiunta dirett
   const article = page.getByRole('article', { name: 'Crema spalmabile · Nutella', exact: true })
   await expect(article).toContainText('400 g')
   const editQuantity = await article
-    .getByRole('button', { name: 'Modifica quantità', exact: true })
+    .getByRole('button', { name: 'Modifica prodotto', exact: true })
     .boundingBox()
   const editPrice = await article.getByRole('button', { name: 'Modifica prezzo', exact: true }).boundingBox()
   expect(Math.abs(editQuantity!.y - editPrice!.y)).toBeLessThan(1)
   const priceA = article.locator('.item-prices > div').filter({ hasText: 'Negozio A' })
   await expect(priceA.locator('small')).toHaveText(/10,00\s*€\/kg/)
   await page.getByRole('combobox', { name: 'Supermercato per la spesa', exact: true }).selectOption('a')
-  await article.getByRole('button', { name: 'Modifica quantità', exact: true }).click()
-  await article.getByLabel('Quantità manuale', { exact: true }).fill('2')
+  await article.getByRole('button', { name: 'Modifica prodotto', exact: true }).click()
+  await article.getByLabel('Quantità', { exact: true }).fill('2')
   await article.getByRole('button', { name: 'Salva', exact: true }).click()
   await article.getByRole('button', { name: 'Modifica prezzo', exact: true }).click()
   const input = article.getByRole('textbox', { name: 'Prezzo per confezione (€)', exact: true })
@@ -2579,73 +2620,6 @@ const scannedProduct = {
   sourceUrl: 'https://world.openfoodfacts.org/product/8000500037560',
 }
 
-for (const example of [
-  {
-    source: 'beauty',
-    origin: 'https://world.openbeautyfacts.org',
-    sourceName: 'Open Beauty Facts',
-    barcode: '8001090662231',
-    name: 'Shampoo',
-    brand: 'Marca shampoo',
-    size: '400',
-    unit: 'ml',
-    category: 'Igiene personale',
-    categories: ['en:personal-care', 'en:shampoo'],
-  },
-  {
-    source: 'product',
-    origin: 'https://world.openproductsfacts.org',
-    sourceName: 'Open Products Facts',
-    barcode: '3760044183738',
-    name: 'Detersivo bucato',
-    brand: 'Marca casa',
-    size: '1',
-    unit: 'L',
-    category: 'Detersivi',
-    categories: ['en:laundry-detergents'],
-  },
-]) {
-  test(`barcode non alimentare: ${example.source} compila campi e arriva alla lista`, async ({ page }) => {
-    const expectedSize = example.unit === 'L' ? '1000' : example.size
-    const { itemRequests, catalogSaveRequests } = await login(page, false, {
-      categories: [{ id: 'non-food-category', name: example.category, sort_order: 0 }],
-    })
-    await page.route('**/api/products/*', (route) =>
-      route.fulfill({
-        json: { product: { ...example, sourceUrl: `${example.origin}/product/${example.barcode}` } },
-      }),
-    )
-    await page.goto('/liste')
-    await page.getByText('Inserisci il barcode manualmente', { exact: true }).click()
-    await page.getByLabel('Barcode per la lista', { exact: true }).fill(example.barcode)
-    await page.getByRole('button', { name: 'Cerca barcode', exact: true }).click()
-    await page.getByRole('link', { name: 'Completa prodotto e torna alla lista' }).click()
-    await expect(page.getByLabel('Nome prodotto', { exact: true })).toHaveValue(example.name)
-    await expect(page.getByLabel('Marca (facoltativa)', { exact: true })).toHaveValue(example.brand)
-    await expect(page.getByRole('combobox', { name: 'Categoria', exact: true })).toHaveValue(
-      'non-food-category',
-    )
-    await expect(page.getByLabel('Quantità per confezione', { exact: true })).toHaveValue(expectedSize)
-    await expect(page.getByRole('combobox', { name: 'Unità del formato', exact: true })).toHaveValue('ml')
-    await expect(
-      page.getByRole('link', { name: `Fonte ${example.sourceName}`, exact: true }),
-    ).toHaveAttribute('href', `${example.origin}/product/${example.barcode}`)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    expect(catalogSaveRequests).toHaveLength(0)
-    expect(itemRequests).toHaveLength(0)
-    await page.getByRole('button', { name: 'Salva prodotto', exact: true }).click()
-    await expect(page.locator('input[name="product"]')).toHaveValue('new-product-0')
-    await expect(page.getByLabel('Quantità', { exact: true })).toHaveValue(expectedSize)
-    await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
-    await expect(page.locator('.shopping-item')).toContainText(example.name)
-    expect(itemRequests[0]).toMatchObject({
-      p_specific: 'new-product-0',
-      p_quantity: expectedSize,
-      p_unit: 'ml',
-    })
-  })
-}
-
 test('barcode nella lista: seleziona dal catalogo e aggiunge solo dopo conferma', async ({ page }) => {
   const { itemRequests, catalogSaveRequests } = await login(page, false, productCatalog)
   let lookups = 0
@@ -2679,7 +2653,10 @@ test('barcode nella lista: nuovo prodotto, compilazione e ritorno con selezione'
   await page.getByLabel('Barcode per la lista', { exact: true }).fill(scannedProduct.barcode)
   await page.getByRole('button', { name: 'Cerca barcode', exact: true }).click()
   await page.getByRole('link', { name: 'Completa prodotto e torna alla lista' }).click()
-  await expect(page.getByLabel('Nome prodotto', { exact: true })).toHaveValue(scannedProduct.name)
+  await expect(page.getByLabel('Nome prodotto', { exact: true })).toHaveValue('')
+  await page.getByLabel('Nome prodotto', { exact: true }).fill(scannedProduct.name)
+  await page.getByLabel('Quantità per confezione', { exact: true }).fill('1000')
+  await page.getByLabel('Unità del formato', { exact: true }).selectOption('ml')
   expect(catalogSaveRequests).toHaveLength(0)
   expect(itemRequests).toHaveLength(0)
   await page.getByRole('button', { name: 'Salva prodotto', exact: true }).click()
@@ -2774,101 +2751,6 @@ test('barcode nella lista: fotocamera seleziona il prodotto senza salvataggi imp
   await expect(page.locator('input[name="product"]')).toHaveValue('specific-flour')
   await expect(page.getByRole('button', { name: 'Ferma fotocamera' })).toHaveCount(0)
   expect(itemRequests).toHaveLength(0)
-})
-
-test('barcode: compila campi modificabili e salva solo dopo conferma', async ({ page }) => {
-  const { catalogSaveRequests } = await login(page, false, {
-    categories: [{ id: 'milk-category', name: 'Latticini', sort_order: 0 }],
-  })
-  await page.route('**/api/products/*', (route) => route.fulfill({ json: { product: scannedProduct } }))
-  await page.goto('/catalogo')
-  await page.getByLabel('EAN-8 / EAN-13 (facoltativo)', { exact: true }).fill(scannedProduct.barcode)
-  await page.getByRole('button', { name: 'Cerca dati dal barcode' }).click()
-  await expect(page.getByLabel('Nome prodotto', { exact: true })).toHaveValue(scannedProduct.name)
-  await expect(page.getByLabel('Marca (facoltativa)', { exact: true })).toHaveValue('Abit')
-  await expect(page.getByRole('combobox', { name: 'Categoria', exact: true })).toHaveValue('milk-category')
-  await expect(page.getByLabel('Quantità per confezione', { exact: true })).toHaveValue('1000')
-  expect(catalogSaveRequests).toHaveLength(0)
-  await page.getByLabel('Nome prodotto', { exact: true }).fill('Latte corretto')
-  await page.getByRole('button', { name: 'Salva prodotto', exact: true }).click()
-  await expect.poll(() => catalogSaveRequests.length).toBe(1)
-  expect(catalogSaveRequests[0]).toMatchObject({
-    p_name: 'Latte corretto',
-    p_brand: 'Abit',
-    p_unit: 'ml',
-    p_quantity: '1000',
-  })
-})
-
-test('barcode: conserva il testo scritto fino a conferma della sostituzione', async ({ page }) => {
-  await login(page)
-  await page.route('**/api/products/*', (route) => route.fulfill({ json: { product: scannedProduct } }))
-  await page.goto('/catalogo')
-  await page.getByLabel('Nome prodotto', { exact: true }).fill('Nome scritto a mano')
-  await page.getByLabel('EAN-8 / EAN-13 (facoltativo)', { exact: true }).fill(scannedProduct.barcode)
-  await page.getByRole('button', { name: 'Cerca dati dal barcode' }).click()
-  await expect(page.getByRole('button', { name: 'Usa dati trovati' })).toBeVisible()
-  await expect(page.getByLabel('Nome prodotto', { exact: true })).toHaveValue('Nome scritto a mano')
-  await page.getByRole('button', { name: 'Usa dati trovati' }).click()
-  await expect(page.getByLabel('Nome prodotto', { exact: true })).toHaveValue(scannedProduct.name)
-})
-
-test('barcode: apre un prodotto già presente senza interrogare la banca dati', async ({ page }) => {
-  const { catalogSaveRequests } = await login(page, false, productCatalog)
-  let requests = 0
-  await page.route('**/api/products/*', (route) => {
-    requests++
-    return route.fulfill({ json: { product: null } })
-  })
-  await page.goto('/catalogo')
-  await page.getByLabel('EAN-8 / EAN-13 (facoltativo)', { exact: true }).fill(scannedProduct.barcode)
-  await page.getByRole('button', { name: 'Cerca dati dal barcode' }).click()
-  await page.getByRole('button', { name: 'Apri scheda esistente' }).click()
-  await expect(page.getByLabel('Nome prodotto', { exact: true })).toHaveValue('Farina fine')
-  expect(requests).toBe(0)
-  expect(catalogSaveRequests).toHaveLength(0)
-})
-
-test('barcode: dati parziali e servizio indisponibile mantengono inserimento manuale', async ({ page }) => {
-  await login(page)
-  await page.route('**/api/products/*', (route) =>
-    route.fulfill({
-      json: { product: { ...scannedProduct, name: '', brand: '', size: '', unit: '', categories: [] } },
-    }),
-  )
-  await page.goto('/catalogo')
-  await page.getByLabel('EAN-8 / EAN-13 (facoltativo)', { exact: true }).fill(scannedProduct.barcode)
-  await page.getByRole('button', { name: 'Cerca dati dal barcode' }).click()
-  await expect(page.getByText('Nome da inserire manualmente.', { exact: false })).toBeVisible()
-  await expect(page.getByLabel('Nome prodotto', { exact: true })).toHaveValue('')
-  await page.getByLabel('Nome prodotto', { exact: true }).fill('Nome manuale')
-  await page.route('**/api/products/*', (route) =>
-    route.fulfill({ status: 503, json: { error: 'Indisponibile' } }),
-  )
-  await page.getByRole('button', { name: 'Cerca dati dal barcode' }).click()
-  await expect(page.getByText('Ricerca non disponibile.', { exact: false })).toBeVisible()
-  await expect(page.getByLabel('Nome prodotto', { exact: true })).toHaveValue('Nome manuale')
-})
-
-test('barcode: una risposta in ritardo non sovrascrive un EAN cambiato', async ({ page }) => {
-  await login(page)
-  let respond!: () => void
-  const response = new Promise<void>((resolve) => {
-    respond = resolve
-  })
-  await page.route('**/api/products/*', async (route) => {
-    await response
-    await route.fulfill({ json: { product: scannedProduct } })
-  })
-  await page.goto('/catalogo')
-  await page.getByLabel('EAN-8 / EAN-13 (facoltativo)', { exact: true }).fill(scannedProduct.barcode)
-  const requested = page.waitForRequest('**/api/products/*')
-  await page.getByRole('button', { name: 'Cerca dati dal barcode' }).click()
-  await requested
-  await page.getByLabel('EAN-8 / EAN-13 (facoltativo)', { exact: true }).fill('96385074')
-  respond()
-  await expect(page.getByText('Il campo EAN è cambiato', { exact: false })).toBeVisible()
-  await expect(page.getByLabel('Nome prodotto', { exact: true })).toHaveValue('')
 })
 
 for (const native of [true, false]) {
@@ -2967,9 +2849,12 @@ for (const native of [true, false]) {
     await page.route('**/api/products/*', (route) => route.fulfill({ json: { product: scannedProduct } }))
     await page.goto('/scanner')
     await page.getByRole('button', { name: 'Scansiona barcode' }).click()
-    await expect(page.getByLabel('Nome prodotto', { exact: true })).toHaveValue(scannedProduct.name, {
-      timeout: 20000,
-    })
+    await expect(page.getByLabel('EAN-8 / EAN-13 (facoltativo)', { exact: true })).toHaveValue(
+      scannedProduct.barcode,
+      {
+        timeout: 20000,
+      },
+    )
     expect(await page.evaluate(() => (window as unknown as { cameraStopped: boolean }).cameraStopped)).toBe(
       true,
     )
@@ -3594,7 +3479,7 @@ test('catalogo: offline blocca la cancellazione definitiva senza richieste', asy
 test('catalogo vuoto esplicito e articolo libero obbligatorio', async ({ page }) => {
   const { itemRequests } = await login(page, true)
   await page.goto('/liste/20000000-0000-4000-8000-000000000001')
-  await expect(page.getByText('Il catalogo è vuoto.', { exact: false })).toBeVisible()
+  await expect(page.getByText('Il catalogo è vuoto.', { exact: false })).toHaveCount(0)
   await expect(page.getByRole('combobox', { name: 'Prodotto dal catalogo', exact: true })).toBeDisabled()
   const name = page.getByLabel('Nome per articolo libero')
   await expect(name).toHaveAttribute('required', '')
@@ -3792,7 +3677,7 @@ test('ricerca per nome o marca, nessuna selezione nascosta quando il filtro camb
 test('errore di salvataggio conserva prodotto, quantità e ricerca per riprovare', async ({ page }) => {
   await login(page, true, productCatalog)
   let fail = true
-  await page.route('**/rest/v1/rpc/add_shopping_product', async (route) => {
+  await page.route('**/rest/v1/rpc/save_shopping_item', async (route) => {
     if (fail) {
       fail = false
       await route.fulfill({
@@ -3943,13 +3828,8 @@ test('scanner rimosso dal menu: vecchio collegamento apre il catalogo, barcode m
   await expect(page).toHaveURL(/\/catalogo$/)
   await expect(page.getByRole('link', { name: 'Scanner', exact: true })).toHaveCount(0)
   await page.getByLabel('EAN-8 / EAN-13 (facoltativo)', { exact: true }).fill('12345678')
-  await page.getByRole('button', { name: 'Cerca dati dal barcode' }).click()
-  await expect(page.getByText('Il checksum EAN non è valido.', { exact: false })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Cerca dati dal barcode' })).toHaveCount(0)
   await page.getByLabel('EAN-8 / EAN-13 (facoltativo)', { exact: true }).fill('8000500037560')
-  await page.getByRole('button', { name: 'Cerca dati dal barcode' }).click()
-  await expect(
-    page.getByText('Prodotto non trovato nelle banche dati consultate.', { exact: false }),
-  ).toBeVisible()
   await expect(page.getByLabel('EAN-8 / EAN-13 (facoltativo)', { exact: true })).toHaveValue('8000500037560')
   expect(catalogSaveRequests).toHaveLength(0)
 })
@@ -4354,4 +4234,150 @@ test('catalogo prezzi: ordina per nome marca e categoria in entrambe le direzion
   await page.getByRole('button', { name: 'Prodotto', exact: true }).click()
   await page.getByRole('button', { name: 'Prodotto', exact: true }).click()
   await expect(names).toHaveText(['Pere', 'Mele', 'Acqua'])
+})
+
+test('lista compatta: nome marca variante visibili, dettagli indipendenti e rimozione reversibile', async ({
+  page,
+}) => {
+  await login(page, false, variantCatalog)
+  await page.goto('/liste')
+  const search = page.getByRole('combobox', { name: 'Prodotto dal catalogo', exact: true })
+  await search.fill('vaniglia')
+  await page.getByRole('option', { name: 'Yogurt · B · Vaniglia', exact: true }).click()
+  await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
+  await page.getByLabel('Nome per articolo libero').fill('Pane')
+  await page.getByRole('button', { name: 'Aggiungi', exact: true }).click()
+  const yogurt = page.getByRole('article', { name: 'Yogurt · B · Vaniglia', exact: true })
+  const bread = page.getByRole('article', { name: 'Pane', exact: true })
+  await expect(yogurt.locator('summary')).toHaveText('Yogurt · B · Vaniglia')
+  await expect(yogurt.getByRole('button', { name: 'Modifica prodotto', exact: true })).not.toBeVisible()
+  await expect(yogurt.locator('.item-prices')).not.toBeVisible()
+  await yogurt.locator('summary').click()
+  await expect(yogurt.locator('.item-prices')).toBeVisible()
+  await expect(bread.getByRole('button', { name: 'Modifica prodotto', exact: true })).not.toBeVisible()
+  await yogurt.locator('summary').click()
+  await expect(yogurt.locator('.item-prices')).not.toBeVisible()
+  await page.reload()
+  await expect(yogurt.locator('details')).not.toHaveAttribute('open')
+  await yogurt.locator('summary').click()
+  await yogurt.getByRole('button', { name: 'Rimuovi dalla lista Yogurt', exact: true }).click()
+  await expect(yogurt).toHaveCount(0)
+  await page.getByLabel('Mostra articoli rimossi', { exact: true }).check()
+  await page
+    .locator('.data-row')
+    .filter({ hasText: 'Yogurt · B · Vaniglia' })
+    .getByRole('button', { name: 'Rimetti nella lista' })
+    .click()
+  await expect(yogurt.locator('summary')).toBeVisible()
+  await expect(yogurt.locator('details')).not.toHaveAttribute('open')
+  const a11y = await new AxeBuilder({ page })
+    .include('main.content')
+    .withTags(['wcag2a', 'wcag2aa'])
+    .analyze()
+  expect(a11y.violations.map((v) => v.id)).toEqual([])
+})
+
+test('lista compatta: modifica completa, errore recuperabile e passaggio ad articolo libero con categoria', async ({
+  page,
+}) => {
+  const { itemRequests, collections } = await login(page, false, {
+    ...variantCatalog,
+    categories: [{ id: 'dolci', name: 'Dolci', sort_order: 0 }],
+  })
+  await page.goto('/liste')
+  const add = page.getByRole('form', { name: 'Aggiungi un articolo alla lista', exact: true })
+  await add.getByRole('combobox', { name: 'Prodotto dal catalogo', exact: true }).fill('vaniglia')
+  await page.getByRole('option', { name: 'Yogurt · B · Vaniglia', exact: true }).click()
+  await add.getByRole('button', { name: 'Aggiungi', exact: true }).click()
+  const originalId = (collections.shopping_list_items[0] as { id: string }).id
+  let row = page.getByRole('article', { name: 'Yogurt · B · Vaniglia', exact: true })
+  await row.locator('summary').click()
+  await row.getByRole('button', { name: 'Modifica prodotto', exact: true }).click()
+  const edit = page.getByRole('form', { name: 'Modifica articolo della lista', exact: true })
+  await expect(edit.getByLabel('Marca (facoltativa)', { exact: true })).toHaveValue('B')
+  await expect(edit.getByLabel('Variante (facoltativa)', { exact: true })).toHaveValue('Vaniglia')
+  await edit.getByLabel('Marca (facoltativa)', { exact: true }).selectOption('A')
+  await edit.getByLabel('Variante (facoltativa)', { exact: true }).selectOption('Cacao')
+  await edit.getByLabel('Formato (facoltativo)', { exact: true }).selectOption({ label: '250 g' })
+  await edit.getByLabel('Quantità', { exact: true }).fill('500')
+  await edit.getByLabel('Note', { exact: true }).fill('Da provare')
+  await page.route('**/rpc/save_shopping_item', (route) =>
+    route.fulfill({ status: 503, json: { message: 'Non disponibile' } }),
+  )
+  await edit.getByRole('button', { name: 'Salva', exact: true }).click()
+  await expect(edit.getByLabel('Variante (facoltativa)', { exact: true })).toHaveValue('Cacao')
+  await expect(edit.getByLabel('Note', { exact: true })).toHaveValue('Da provare')
+  await page.unroute('**/rpc/save_shopping_item')
+  await edit.getByRole('button', { name: 'Salva', exact: true }).click()
+  expect(collections.shopping_list_items).toHaveLength(1)
+  expect(itemRequests.at(-1)).toMatchObject({
+    p_item: originalId,
+    p_brand: 'A',
+    p_variant: 'Cacao',
+    p_package_quantity: '250',
+    p_quantity: '500',
+    p_unit: 'g',
+  })
+  row = page.getByRole('article', { name: 'Yogurt · A · Cacao', exact: true })
+  await expect(row.locator('summary')).toBeVisible()
+  await row.getByRole('button', { name: 'Modifica prodotto', exact: true }).click()
+  await edit.getByRole('button', { name: 'Scrivi un articolo libero', exact: true }).click()
+  await expect(edit.getByPlaceholder('Scrivi nome', { exact: true })).toBeVisible()
+  await edit.getByLabel('Nome per articolo libero').fill('Crostata')
+  await edit.getByLabel('Categoria articolo libero', { exact: true }).selectOption('dolci')
+  await edit.getByRole('button', { name: 'Salva', exact: true }).click()
+  expect(itemRequests.at(-1)).toMatchObject({
+    p_item: originalId,
+    p_name: 'Crostata',
+    p_category: 'dolci',
+    p_generic: null,
+    p_specific: null,
+    p_brand: null,
+    p_variant: null,
+  })
+  await expect(
+    page
+      .locator('.category-group')
+      .filter({ has: page.getByRole('heading', { name: 'Dolci', exact: true }) })
+      .getByRole('article', { name: 'Crostata', exact: true }),
+  ).toBeVisible()
+  await page.reload()
+  await expect(
+    page.getByRole('article', { name: 'Crostata', exact: true }).locator('details'),
+  ).not.toHaveAttribute('open')
+  await expect(add.locator('.item-help')).toHaveCount(0)
+})
+
+test('lista compatta: barra in basso durante scroll e ridimensionamento, font catalogo e nessun recupero dati barcode', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await login(page, false, variantCatalog)
+  await page.goto('/liste')
+  const nav = page.getByRole('navigation', { name: 'Navigazione mobile', exact: true })
+  const gap = () => nav.evaluate((node) => Math.abs(node.getBoundingClientRect().bottom - window.innerHeight))
+  expect(await gap()).toBeLessThan(2)
+  await page.locator('.main-area').evaluate((node) => node.scrollTo(0, node.scrollHeight))
+  expect(await gap()).toBeLessThan(2)
+  await page.setViewportSize({ width: 390, height: 700 })
+  expect(await gap()).toBeLessThan(2)
+  await expect(nav.getByRole('link', { name: 'Catalogo', exact: true })).toBeInViewport()
+  let requests = 0
+  page.on('request', (request) => {
+    if (/api\/products|open(food|beauty|products)facts/.test(request.url())) requests++
+  })
+  await page.goto('/catalogo?barcode=8001090662231')
+  await expect(page.getByLabel('EAN-8 / EAN-13 (facoltativo)', { exact: true })).toHaveValue('8001090662231')
+  await expect(page.getByLabel('Nome prodotto', { exact: true })).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Cerca dati dal barcode' })).toHaveCount(0)
+  expect(requests).toBe(0)
+  const style = (selector: string) =>
+    page.locator(selector).evaluate((node) => {
+      const s = getComputedStyle(node)
+      return [s.fontFamily, s.fontSize, s.fontWeight, s.textTransform]
+    })
+  expect(await style('.catalog-products th:nth-child(3)')).toEqual(
+    await style('.catalog-products th:first-child button'),
+  )
+  await page.screenshot({ path: test.info().outputPath('catalogo-mobile.png'), fullPage: true })
 })

@@ -1,5 +1,13 @@
 # Decisioni tecniche
 
+## Editor condiviso e lista compatta — 4 dicembre 2026
+
+AddListItemForm gestisce aggiunta e modifica con gli stessi campi. La quantità in modifica è il totale richiesto: il backend ne ridistribuisce proporzionalmente i contributi, mantenendone gli identificativi e le origini ricetta/piano; arrotondamenti cumulativi garantiscono il totale esatto. L’identificativo dell’articolo e i suoi acquisti restano collegati. Un acquisto già registrato impedisce solo i cambi fra dimensioni incompatibili; g/kg e ml/l vengono convertiti atomicamente. Il salvataggio non elimina e reinserisce l’articolo esistente. Una riga temporanea validata dagli helper precedenti viene eliminata nella stessa transazione; nessuna riga temporanea sopravvive al commit.
+
+category_id nullable è limitata agli articoli liberi nella nuova RPC e ha FK composta con household_id; l’eliminazione della categoria azzera il solo riferimento. Per i prodotti del catalogo rimane la categoria del prodotto. Dolci viene creata senza duplicare categorie esistenti e tramite trigger per le nuove famiglie. Nessuna nuova tabella o concessione di scrittura diretta.
+
+Dettagli nativi per articolo, chiusi a ogni caricamento: nome/marca/variante sempre nel summary. I test precedenti espandono i dettagli nella fixture; i nuovi casi verificano invece esplicitamente lo stato chiuso e l’indipendenza fra righe. Su mobile la navigazione occupa una riga fissa della shell e il contenuto scorre separatamente, evitando la dipendenza da position:fixed della barra durante lo scroll Safari. Recupero remoto dei dati barcode completamente rimosso; EAN e scansione locale restano.
+
 ## Visualizzazione prezzi e ordinamento — 2 dicembre 2026
 
 La visibilità dei negozi è un filtro di presentazione: entrambi gli importi assenti nascondono il negozio, mentre zero o un solo scenario noto lo mantengono. Nella lista si controllano gli importi stimabili della richiesta, rispettando marca, variante, formato e quantità. I totali compatti nascondono negozi senza prezzi noti in entrambi gli scenari, senza alterare calcolo, copertura o confronto completo. Gli editor non filtrano i negozi. Ordinamento locale del catalogo tramite intestazioni accessibili; il nome resta lo spareggio stabile per marca e categoria e l’ordine iniziale.

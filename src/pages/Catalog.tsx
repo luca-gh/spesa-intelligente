@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BarcodeImport } from '../components/BarcodeImport'
 import { CategoryOrder } from '../components/CategoryOrder'
 import { CurrentPriceComparison } from '../components/CurrentPriceComparison'
-import { barcodeSourceName, type BarcodeProduct } from '../domain/barcodeLookup'
+import type { BarcodeProduct } from '../domain/barcodeLookup'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus, Store as StoreIcon } from 'lucide-react'
 import { useApp } from '../data/context'
@@ -169,13 +169,7 @@ export function Catalog() {
                 { replace: true },
               )
             }
-            readDraft={readDraft}
             onOpen={(id) => selectProduct(`specific:${id}`)}
-            onApply={(found, category) => {
-              setPrefill({ ...found, category })
-              setFormatDraft(catalogFormatFields(found.size, found.unit))
-              setRevision((value) => value + 1)
-            }}
             onCodeOnly={(barcode, message) => {
               const draft = readDraft()
               setPrefill({
@@ -199,11 +193,6 @@ export function Catalog() {
                 'Campi compilati dai dati disponibili. Verifica e completa prima di salvare.'}
               {!prefill.category && ' Categoria da scegliere manualmente.'}
               {!prefill.name && ' Nome da inserire manualmente.'}{' '}
-              {prefill.sourceUrl && (
-                <a href={prefill.sourceUrl} target="_blank" rel="noreferrer">
-                  Fonte {barcodeSourceName(prefill)}
-                </a>
-              )}
             </p>
           )}
           <Form

@@ -31,6 +31,7 @@ beforeAll(async () => {
   await db.query("select set_config('request.jwt.claim.sub',$1,false)", [alice])
   await db.exec('set role authenticated')
   home = await scalar("select create_household('Categorie famiglia')")
+  await db.query("delete from categories where household_id=$1 and name='Dolci'", [home])
   fruit = await scalar(
     "insert into categories(household_id,name,sort_order) values($1,'Frutta',20) returning id",
     [home],

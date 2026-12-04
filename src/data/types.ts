@@ -54,6 +54,7 @@ export interface List {
   created_at: string
 }
 export interface Item {
+  category_id?: string | null
   preferred_variant?: string | null
   preferred_brand?: string | null
   preferred_package_quantity?: string | null

@@ -1,6 +1,7 @@
 import { unitLabel } from '../domain/math'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import type { Item } from '../data/types'
 import { Plus } from 'lucide-react'
 import { useApp } from '../data/context'
 import { rpc } from '../data/client'
@@ -10,18 +11,42 @@ import { Submit } from './ui'
 import { ListBarcodePicker } from './ListBarcodePicker'
 import { SearchSelect } from './SearchSelect'
 
-export function AddListItemForm({ listId }: { listId: string }) {
-  const { data, act, busy, online } = useApp()
+export function AddListItemForm({
+  listId,
+  item,
+  onSaved,
+}: {
+  listId: string
+  item?: Item
+  onSaved?: () => void
+}) {
+  const { data, act, busy, online, itemQuantity } = useApp()
+  const initialGroup = listProductGroups(data).find(
+    (g) =>
+      (!!item?.generic_product_id && g.genericId === item.generic_product_id) ||
+      g.products.some((p) => p.id === item?.specific_product_id),
+  )
+  const initialSpecific = data.specific_products.find((p) => p.id === item?.specific_product_id)
   const [search, setSearch] = useState('')
-  const [productId, setProductId] = useState('')
-  const [searchSelection, setSearchSelection] = useState('')
-  const [brand, setBrand] = useState('')
-  const [variant, setVariant] = useState('')
-  const [formatId, setFormatId] = useState('')
-  const [exactId, setExactId] = useState('')
-  const [name, setName] = useState('')
-  const [requested, setRequested] = useState('1')
-  const [unit, setUnit] = useState<Unit>('pz')
+  const [productId, setProductId] = useState(initialGroup?.id ?? '')
+  const [searchSelection, setSearchSelection] = useState(initialGroup?.id ?? '')
+  const [brand, setBrand] = useState(initialSpecific?.brand ?? item?.preferred_brand ?? '')
+  const [variant, setVariant] = useState(initialSpecific?.variant ?? item?.preferred_variant ?? '')
+  const [formatId, setFormatId] = useState(
+    initialSpecific?.id ??
+      initialGroup?.products.find(
+        (p) =>
+          p.package_quantity === item?.preferred_package_quantity &&
+          p.package_unit === item?.preferred_package_unit,
+      )?.id ??
+      '',
+  )
+  const [exactId, setExactId] = useState(initialSpecific?.id ?? '')
+  const [name, setName] = useState(initialGroup ? '' : (item?.name ?? ''))
+  const [category, setCategory] = useState(item?.category_id ?? '')
+  const [note, setNote] = useState(item?.note ?? '')
+  const [requested, setRequested] = useState(item ? itemQuantity(item).requested : '1')
+  const [unit, setUnit] = useState<Unit>(item?.unit ?? 'pz')
   const [error, setError] = useState('')
   const [scanRevision, setScanRevision] = useState(0)
   const [params, setParams] = useSearchParams()
@@ -56,6 +81,7 @@ export function AddListItemForm({ listId }: { listId: string }) {
     )
   const availableUnits = baseUnit
     ? units.filter((candidate) => {
+        if (candidate === 'conf') return !!(format?.package_quantity || specific?.package_quantity)
         try {
           convert('1', candidate, baseUnit)
           return true
@@ -85,11 +111,24 @@ export function AddListItemForm({ listId }: { listId: string }) {
       )
       setRequested(card?.package_quantity ?? '1')
     },
-    [data],
+    [
+      data,
+      setProductId,
+      setSearchSelection,
+      setBrand,
+      setVariant,
+      setFormatId,
+      setExactId,
+      setSearch,
+      setName,
+      setError,
+      setUnit,
+      setRequested,
+    ],
   )
 
   useEffect(() => {
-    if (!incomingProduct || busy) return
+    if (item || !incomingProduct || busy) return
     let active = true
     void Promise.resolve().then(() => {
       if (!active) return
@@ -107,7 +146,7 @@ export function AddListItemForm({ listId }: { listId: string }) {
     return () => {
       active = false
     }
-  }, [incomingProduct, busy, data.specific_products, chooseProduct, setParams])
+  }, [item, incomingProduct, busy, data.specific_products, chooseProduct, setParams])
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -120,14 +159,14 @@ export function AddListItemForm({ listId }: { listId: string }) {
     try {
       const parsed = quantity(requested)
       if (!parsed.gt(0)) throw new Error('Non positivo')
-      if (baseUnit) convert(parsed.toString(), unit, baseUnit)
+      if (baseUnit && unit !== 'conf') convert(parsed.toString(), unit, baseUnit)
       amount = parsed.toString()
     } catch {
       setError('Inserisci una quantità maggiore di zero e un’unità compatibile con il prodotto.')
       return
     }
     const saved = await act(() =>
-      rpc(variant && !specific ? 'add_shopping_product_variant' : 'add_shopping_product', {
+      rpc('save_shopping_item', {
         p_list: listId,
         p_name: group?.name ?? name.trim(),
         p_quantity: amount,
@@ -135,7 +174,11 @@ export function AddListItemForm({ listId }: { listId: string }) {
         p_generic: specific ? null : (group?.genericId ?? null),
         p_specific: specific?.id ?? null,
         p_brand: specific ? null : brand || null,
-        ...(variant && !specific ? { p_variant: variant } : {}),
+        p_variant: specific ? null : variant || null,
+        p_category: group ? null : category || null,
+        p_item: item?.id ?? null,
+        p_version: item ? data.shopping_lists.find((list) => list.id === listId)?.version : null,
+        p_note: note,
         p_package_quantity: specific ? null : (format?.package_quantity ?? null),
         p_package_unit: specific ? null : (format?.package_unit ?? null),
       }),
@@ -143,17 +186,20 @@ export function AddListItemForm({ listId }: { listId: string }) {
     if (saved) {
       chooseProduct('')
       setScanRevision((v) => v + 1)
+      setCategory('')
+      setNote('')
+      onSaved?.()
     }
   }
 
   return (
     <>
       <ListBarcodePicker key={scanRevision} onSelect={(id) => chooseProduct(id)} />
-      <form className="form item-form" aria-label="Aggiungi un articolo alla lista" onSubmit={save}>
-        <p className="muted item-help">
-          Cerca per nome, marca o variante. Marca, variante e formato sono facoltativi; puoi anche aggiungere
-          un articolo libero.
-        </p>
+      <form
+        className="form item-form"
+        aria-label={item ? 'Modifica articolo della lista' : 'Aggiungi un articolo alla lista'}
+        onSubmit={save}
+      >
         <SearchSelect
           className="catalog-product"
           label="Prodotto dal catalogo"
@@ -186,8 +232,7 @@ export function AddListItemForm({ listId }: { listId: string }) {
           required={false}
           disabled={!groups.length}
           placeholder="Scrivi nome, marca o variante…"
-          helpText="Cerca per nome, marca o variante e seleziona un risultato. Scegliendo una variante vengono compilati anche prodotto e marca."
-          emptyText="Nessun prodotto trovato. Puoi scrivere il nome qui sotto per aggiungere un articolo libero."
+          emptyText="Nessun prodotto trovato."
         />
         {group && (
           <>
@@ -285,13 +330,6 @@ export function AddListItemForm({ listId }: { listId: string }) {
                 </select>
               </label>
             )}
-            {specific && (
-              <p className="muted item-help">
-                Selezionato dal barcode: {specific.name}
-                {specific.brand ? ` · ${specific.brand}` : ''} · {productFormat(specific)}.
-                {specific.variant ? ` Variante: ${specific.variant}.` : ''}
-              </p>
-            )}
             <button
               type="button"
               className="text-button item-help"
@@ -302,12 +340,6 @@ export function AddListItemForm({ listId }: { listId: string }) {
             </button>
           </>
         )}
-        {!groups.length && (
-          <p className="muted item-help">
-            Il catalogo è vuoto. Scrivi il nome dell’articolo qui sotto oppure aggiungi prima un prodotto nel{' '}
-            <Link to="/catalogo">Catalogo prodotti</Link>.
-          </p>
-        )}
         {!group && (
           <label className="field item-name">
             <span>Nome per articolo libero</span>
@@ -317,12 +349,33 @@ export function AddListItemForm({ listId }: { listId: string }) {
               required
               disabled={busy || !online}
               maxLength={200}
-              placeholder="Es. pane fresco"
+              placeholder="Scrivi nome"
               onChange={(event) => {
                 setName(event.target.value)
                 setError('')
               }}
             />
+          </label>
+        )}
+        {!group && (
+          <label className="field">
+            <span>Categoria articolo libero</span>
+            <select
+              aria-label="Categoria articolo libero"
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+              disabled={busy || !online}
+            >
+              <option value="">Altri prodotti</option>
+              {[...data.categories]
+                .filter((c) => c.name !== 'Altri prodotti')
+                .sort((a, b) => a.name.localeCompare(b.name, 'it'))
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+            </select>
           </label>
         )}
         <label className="field">
@@ -350,7 +403,20 @@ export function AddListItemForm({ listId }: { listId: string }) {
             onChange={(event) => {
               const next = event.target.value as Unit
               try {
-                if (group) setRequested(convert(requested, unit, next).toString())
+                const pack = format ?? specific
+                if (group && unit === 'conf' && pack?.package_quantity && pack.package_unit)
+                  setRequested(
+                    convert(
+                      quantity(requested).mul(pack.package_quantity).toString(),
+                      pack.package_unit,
+                      next,
+                    ).toString(),
+                  )
+                else if (group && next === 'conf' && pack?.package_quantity && pack.package_unit)
+                  setRequested(
+                    convert(requested, unit, pack.package_unit).div(pack.package_quantity).toString(),
+                  )
+                else if (group) setRequested(convert(requested, unit, next).toString())
               } catch {
                 /* Preserve incomplete quantity. */
               }
@@ -370,9 +436,30 @@ export function AddListItemForm({ listId }: { listId: string }) {
             {error}
           </p>
         )}
+        <label className="field">
+          <span>Note</span>
+          <input
+            name="note"
+            value={note}
+            maxLength={2000}
+            disabled={busy || !online}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        </label>
         <Submit>
-          <Plus size={18} /> Aggiungi
+          {item ? (
+            'Salva'
+          ) : (
+            <>
+              <Plus size={18} /> Aggiungi
+            </>
+          )}
         </Submit>
+        {item && (
+          <button type="button" className="text-button" onClick={onSaved}>
+            Annulla
+          </button>
+        )}
       </form>
     </>
   )

@@ -1,5 +1,15 @@
 # Avanzamento
 
+## Lista compatta e modifica completa — 4 dicembre 2026
+
+Ogni articolo mostra inizialmente solo il nome completo (nome, marca e variante quando specificate). Un dettaglio nativo indipendente per riga rivela quantità, formato, prezzi e azioni. Modifica prodotto riusa il modulo di inserimento, con ricerca, marca, variante, formato, quantità, unità, nome libero, categoria e note. Inserimento senza spiegazioni statiche e placeholder Scrivi nome. Articoli liberi raggruppati per categoria anche nell’ordine del supermercato; categoria Dolci aggiunta alle famiglie esistenti e alle nuove.
+
+RPC save_shopping_item invoker con helper privato: controllo famiglia e versione, salvataggio atomico, identità della riga conservata, preferenze validate e contributi ricette/piani preservati. La nuova quantità totale ridistribuisce i contributi con arrotondamento cumulativo; gli acquisti preesistenti vengono convertiti solo fra unità compatibili. Errori annullano l’intera operazione.
+
+Barra mobile separata dall’area scorrevole dentro un contenitore della dimensione della finestra, con safe area; test WebKit iPhone/iPad e ridimensionamento. Intestazioni catalogo con lo stesso carattere. Rimossi recupero dati barcode, proxy server, middleware locale e test relativi alla funzionalità eliminata; mantenuti EAN manuale, scansione locale e riconoscimento dal proprio catalogo.
+
+Migrazione 20261204223130 applicata e verificata localmente e sul database reale con rollback delle fixture. 24 migrazioni allineate, 23 tabelle RLS e nove Realtime; nessuna famiglia senza Dolci dopo la migrazione. Advisor sicurezza invariati: 18 definer pubblici preesistenti e protezione password disattivata preesistente. Nessun dato dimostrativo conservato. Collaudi fisici e multiaccount già rinviati restano tali.
+
 ## Prezzi visibili e ordinamento catalogo — 2 dicembre 2026
 
 Catalogo e dettagli della lista nascondono i negozi privi di entrambi i prezzi; zero e prezzo solo scontato restano visibili. Anche i totali della lista nascondono negozi senza alcun importo stimabile. Editor e selettori mantengono tutti i negozi, compresi quelli senza prezzi. Il confronto completo nei Supermercati resta disponibile.

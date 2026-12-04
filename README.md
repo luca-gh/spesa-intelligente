@@ -4,13 +4,15 @@
 
 PWA in italiano per organizzare la spesa di una famiglia: una sola lista condivisa con aggiunta/rimozione rapida, catalogo, prezzi per punto vendita, confronto dei costi con i prezzi attuali, ricette e calendario.
 
-**Stato: ventitré migrazioni applicate e controlli SQL RLS/RPC superati sul database Supabase reale; collaudo Auth/JWT e Realtime completo ancora da eseguire.** Consultare [PROGRESS.md](PROGRESS.md) e [TEST_REPORT.md](TEST_REPORT.md). OCR, importazioni e alcune funzioni avanzate restano da completare. Nessun dato dimostrativo viene conservato in produzione.
+**Stato: ventiquattro migrazioni applicate e controlli SQL RLS/RPC superati sul database Supabase reale; collaudo Auth/JWT e Realtime completo ancora da eseguire.** Consultare [PROGRESS.md](PROGRESS.md) e [TEST_REPORT.md](TEST_REPORT.md). OCR, importazioni e alcune funzioni avanzate restano da completare. Nessun dato dimostrativo viene conservato in produzione.
 
 Nel Catalogo il formato usa **g, ml, pz**. Il prezzo iniziale di un supermercato è facoltativo; scegli **Prezzo del prodotto**, **€/kg** o **€/l**. I prezzi per prodotto mostrano anche €/kg, €/l o €/pz quando il formato è noto. Per i prezzi sfusi la lista usa il peso/volume richiesto (150 g a 20 €/kg = 3 €). I prezzi diretti compaiono anche nel secondo rigo del Catalogo. Tutti i campi prezzo richiedono la virgola.
 
 Ogni supermercato può avere **Prezzo** e **Prezzo scontato**, inseriti manualmente e rimovibili separatamente. I prezzi precedenti restano interi. I due importi condividono il tipo di prezzo (prodotto, €/kg o €/l) e hanno il proprio calcolo unitario. La lista e il confronto mostrano due scenari con copertura separata: uno scontato mancante resta «-», senza essere sostituito con l’intero. Nessuna data promozionale da gestire.
 
 Nel Catalogo **Modifica** consente anche di inserire e aggiornare i prezzi dei supermercati, con un solo **Salva prodotto**. Il comando Prezzi e tutta la funzionalità di archiviazione sono stati rimossi. Gli elementi già archiviati tornano disponibili; Rimuovi dalla lista resta distinto e reversibile.
+
+La lista mostra inizialmente solo **nome, marca e variante**. Tocca un articolo per espandere quantità, prezzi e comandi. **Modifica prodotto** offre gli stessi campi di aggiunta; la quantità indicata è il totale richiesto. Per un articolo libero scegli anche la categoria; **Dolci** è disponibile tra le categorie della famiglia.
 
 ## Avvio locale
 
@@ -133,17 +135,9 @@ In **Supermercati → Categorie e corsie dei supermercati**, crea, rinomina o el
 
 ## Inserimento da codice a barre
 
-Nella **lista della spesa → Aggiungi alla lista**, premi **Scansiona barcode**. Se il codice appartiene a un prodotto attivo del Catalogo, viene selezionato e viene proposta una confezione, con quantità e unità modificabili: premi **Aggiungi** per confermare. Per un codice nuovo, **Completa prodotto e torna alla lista** apre il Catalogo con la ricerca dati già avviata; dopo **Salva prodotto** torni alla lista con la scheda selezionata. Se i dati non sono disponibili, completa il nome manualmente. I prodotti archiviati richiedono ripristino dal Catalogo. È disponibile anche **Inserisci il barcode manualmente**. Restano disponibili ricerca, selettore del catalogo e articoli liberi. La lettura non registra un acquisto e non aggiunge articoli senza conferma.
+La scansione riconosce i prodotti già presenti nel catalogo della famiglia. Nella lista seleziona il prodotto, poi premi **Aggiungi**; nel catalogo acquisisce l’EAN o apre la scheda esistente. Per un codice nuovo compila manualmente nome e dettagli. Il codice EAN si può scrivere anche a mano. Non viene più eseguita alcuna ricerca su banche dati esterne e il comando Cerca dati dal barcode è rimosso, insieme al proxy e al middleware locale.
 
-In **Catalogo prodotti → Scansiona barcode**, autorizzare la fotocamera e inquadrare un EAN-8/EAN-13. In alternativa scrivere il codice EAN e premere **Cerca dati dal barcode**. La pagina Scanner apre lo stesso modulo del catalogo. Nome, marca e formato sono compilati quando disponibili; la categoria viene proposta solo se corrisponde senza ambiguità a una categoria già esistente. Non vengono create categorie automaticamente. Verificare i campi e premere **Salva prodotto**: la ricerca non salva nulla.
-
-I prodotti già presenti sono riconosciuti prima di interrogare il servizio esterno. I campi già scritti richiedono conferma prima della sostituzione. Codici assenti, dati incompleti, errori o limiti del servizio permettono di continuare manualmente; nessun formato viene dedotto dal solo nome.
-
-La lettura avviene sul dispositivo, con riconoscimento nativo oppure ZXing; le immagini non vengono caricate. Solo il codice viene inviato al proxy `/api/products/:barcode?scope=supermarket`: prima cerca in [Open Food Facts](https://openfoodfacts.github.io/openfoodfacts-server/api/) e, in assenza di un risultato, in Open Beauty Facts (cosmetici/igiene personale) e Open Products Facts (altri prodotti, compresa la casa). [Documentazione delle fonti aggiuntive](https://openfoodfacts.github.io/openfoodfacts-server/api/tutorials/scanning-cosmetics-pet-food-and-other-products/). Open Pet Food Facts non viene consultato; i record dichiarati `petfood` vengono ignorati. Nessuna chiave API o abbonamento aggiuntivo.
-
-La fonte effettiva è indicata vicino ai campi compilati, con attribuzione [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Copertura e completezza non sono garantite: nome, marca, categoria o formato mancanti restano manuali. Un numero senza unità non viene interpretato come formato. Le categorie proposte devono già esistere e avere corrispondenza univoca. Il proxy accetta solo tre host fissi, non segue redirect, non inoltra credenziali della famiglia e usa un limite complessivo di 10 secondi. Cache pubblica: 24 ore per risultati, 5 minuti per assenti solo se tutte le fonti hanno risposto senza errori. Un guasto parziale non viene memorizzato come assenza del prodotto. Gli alimentari trovati richiedono una sola richiesta; le due fonti alternative partono soltanto dopo un mancato risultato. Richieste esplicite, senza ricerca a ogni tasto o retry automatici. Il percorso senza `scope` mantiene il comportamento alimentare per i client installati precedenti, evitando attribuzioni errate finché non vengono aggiornati.
-
-Cloudflare Pages compila `functions/` dal repository; `public/_routes.json` limita le Functions a `/api/products/*`. Il deploy deve includere Functions: un hosting puramente statico non esegue il proxy. `npm run dev` fornisce lo stesso endpoint locale. Service worker escluso per `/api/`; cache browser/backend solo per dati pubblici, nessuna cache aggiuntiva dei dati familiari.
+La fotocamera usa riconoscimento locale nativo o ZXing e non carica immagini. Richiede HTTPS o localhost; se il permesso è negato restano l’EAN manuale e l’inserimento normale. Il percorso legacy /scanner apre il Catalogo. Il service worker conserva solo gli asset statici dell’app.
 
 ## Export e backup
 

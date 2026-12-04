@@ -1,5 +1,12 @@
 # Rapporto test
 
+## Lista compatta e modifica completa — 4 dicembre 2026
+
+- 113 test in 20 file, lint e TypeScript PASS. Eliminati i test della ricerca remota barcode rimossa; aggiunta prova PostgreSQL dell’editor completo. Ordini categorie verificati anche con la nuova Dolci predefinita.
+- SQL locale e Supabase reale PASS con rollback: categoria libera, Dolci per nuova famiglia, identità dell’articolo e dei contributi conservata, preferenze complete e conversione in articolo libero, variante incompatibile e versione obsoleta respinte senza righe temporanee o incrementi di versione, collegamento ricetta preservato e quantità totale esatta. Conversione g/kg degli acquisti esistenti verificata; dimensioni incompatibili respinte atomicamente. Categoria eliminata azzera il riferimento, categoria estranea e modifica di altra famiglia negate; anon negato e RPC pubblica invoker.
+- 24 prove mirate PASS su desktop/mobile Chromium e WebKit iPhone/iPad: dettagli inizialmente chiusi e indipendenti, nome/marca/variante, rimozione/ripristino, modifica con formato/quantità/note, errore recuperabile e passaggio a libero con categoria. Barra inferiore al bordo durante scroll/ridimensionamento; font intestazioni uguali; nessuna richiesta al proxy o alle banche dati barcode. Axe e screenshot mobile verificati. Un caso preesistente ha individuato la gestione delle confezioni nell’editor: corretta e ripetuta PASS nei tre profili interessati.
+- Migrazione 20261204223130 applicata, 24 totali allineate. Nessuna famiglia senza Dolci; 23 tabelle RLS e nove Realtime. Advisor sicurezza invariati: 18 definer pubblici preesistenti e protezione password disattivata preesistente. Segreti, backend e aggiornamento PWA PASS. La prova iPhone è una simulazione WebKit: collaudo fisico Safari e multiaccount già rinviati restano da eseguire.
+
 ## Prezzi visibili e ordinamento catalogo — 2 dicembre 2026
 
 - Lint, TypeScript, 131 test in 21 file e build PASS. Controlli segreti e aggiornamento PWA PASS. Nessuna migrazione o scrittura sui dati di produzione.

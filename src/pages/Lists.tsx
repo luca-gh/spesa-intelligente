@@ -4,7 +4,6 @@ import Decimal from 'decimal.js'
 import { Link } from 'react-router-dom'
 import { useApp } from '../data/context'
 import { rpc } from '../data/client'
-import { quantity } from '../domain/math'
 import { AddListItemForm } from '../components/AddListItemForm'
 import { CurrentPriceComparison } from '../components/CurrentPriceComparison'
 import { shoppingPrices } from '../data/shoppingPrices'
@@ -13,7 +12,7 @@ import { ListItemPrices } from '../components/ListItemPrices'
 import { PamDiscountToggle } from '../components/PamDiscountToggle'
 import type { Item } from '../data/types'
 import { productFormat, storeCategories } from '../data/catalog'
-import { Empty, Field, Form, Panel, SectionTitle, Submit, text } from '../components/ui'
+import { Empty, Panel, SectionTitle } from '../components/ui'
 
 export function Lists() {
   const { data } = useApp()
@@ -51,7 +50,7 @@ function ListDetail({ id }: { id: string }) {
     const generic = data.generic_products.find(
       (g) => g.id === (item.generic_product_id ?? specific?.generic_product_id),
     )
-    return data.categories.find((c) => c.id === generic?.category_id)
+    return data.categories.find((c) => c.id === (item.category_id ?? generic?.category_id))
   }
   const order = new Map(storeCategories(data, store?.id ?? '').map((c, index) => [c.id, index]))
   const groups = [...new Set(pending.map((i) => categoryFor(i)?.id ?? ''))].sort(
@@ -86,79 +85,60 @@ function ListDetail({ id }: { id: string }) {
         key={item.id}
         aria-label={[item.name, brand, variant].filter(Boolean).join(' · ')}
       >
-        <div className="item-heading">
-          <div className="item-text">
+        <details className="shopping-item-details">
+          <summary className="item-text">
             <strong>
               <span>{item.name}</span>
               {brand && <span> · {brand}</span>}
               {variant && <span> · {variant}</span>}
             </strong>
+          </summary>
+          <div className="item-text">
             <small>
               {q.remaining} {unitLabel(item.unit)} da acquistare
               {format && ` · ${productFormat(format)}`}
               {item.note && ` · ${item.note}`}
             </small>
           </div>
-        </div>
-        <ShoppingItemPrices
-          item={item}
-          estimates={estimates}
-          discountEstimates={discountEstimates}
-          remaining={q.remaining}
-        />
-        <div className="inline wrap item-actions">
-          <button
-            type="button"
-            className="button secondary"
-            disabled={busy || !online}
-            onClick={() => void setRemoved(item, true)}
-            aria-label={`Rimuovi dalla lista ${item.name}`}
-          >
-            Rimuovi dalla lista
-          </button>
-          <div className="inline item-edit-actions">
+          <ShoppingItemPrices
+            item={item}
+            estimates={estimates}
+            discountEstimates={discountEstimates}
+            remaining={q.remaining}
+          />
+          <div className="inline wrap item-actions">
             <button
               type="button"
-              className="text-button"
-              onClick={() => setEdit(edit === item.id ? null : item.id)}
+              className="button secondary"
+              disabled={busy || !online}
+              onClick={() => void setRemoved(item, true)}
+              aria-label={`Rimuovi dalla lista ${item.name}`}
             >
-              Modifica quantità
+              Rimuovi dalla lista
             </button>
-            <button
-              type="button"
-              className="text-button"
-              aria-expanded={priceEdit === item.id}
-              onClick={() => setPriceEdit(priceEdit === item.id ? null : item.id)}
-            >
-              Modifica prezzo
-            </button>
+            <div className="inline item-edit-actions">
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => setEdit(edit === item.id ? null : item.id)}
+              >
+                Modifica prodotto
+              </button>
+              <button
+                type="button"
+                className="text-button"
+                aria-expanded={priceEdit === item.id}
+                onClick={() => setPriceEdit(priceEdit === item.id ? null : item.id)}
+              >
+                Modifica prezzo
+              </button>
+            </div>
           </div>
-        </div>
-        {priceEdit === item.id && <ListItemPrices item={item} storeId={store?.id ?? ''} />}
-        {edit === item.id && (
-          <Form
-            onSave={async (f) => {
-              await rpc('update_manual_item', {
-                p_item: item.id,
-                p_version: list.version,
-                p_quantity: quantity(text(f, 'quantity')).toString(),
-                p_note: text(f, 'note'),
-              })
-              setEdit(null)
-            }}
-          >
-            <Field
-              label="Quantità manuale"
-              name="quantity"
-              value={
-                data.list_item_contributions.find((c) => c.item_id === item.id && c.origin_type === 'manual')
-                  ?.requested_quantity ?? '0'
-              }
-            />
-            <Field label="Note" name="note" value={item.note} required={false} />
-            <Submit />
-          </Form>
-        )}
+          {priceEdit === item.id && <ListItemPrices item={item} storeId={store?.id ?? ''} />}
+          {edit === item.id && (
+            <AddListItemForm key={item.id} listId={id} item={item} onSaved={() => setEdit(null)} />
+          )}
+        </details>
       </article>
     )
   }

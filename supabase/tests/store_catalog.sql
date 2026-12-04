@@ -18,7 +18,7 @@ begin
   insert into public.categories(household_id,name,sort_order) values(h,'Frutta',10) returning id into fruit;
   insert into public.categories(household_id,name,sort_order) values(h,'Latticini',20) returning id into dairy;
   insert into public.stores(household_id,name) values(h,'Secondo') returning id into second_store;
-  if (select count(*) from public.store_category_order where household_id=h) <> 6 then raise exception 'Category replication failed'; end if;
+  if (select count(*) from public.store_category_order where household_id=h) <> 2*(select count(*) from public.categories where household_id=h) then raise exception 'Category replication failed'; end if;
   select jsonb_object_agg(category_id::text,sort_order) into before_order from public.store_category_order where store_id=second_store;
   select array_agg(category_id order by category_id),jsonb_object_agg(category_id::text,sort_order) into ids,expected from public.store_category_order where store_id=first_store;
   perform public.reorder_store_categories(first_store,array(select x from unnest(ids) x order by x=fruit desc,x),expected);
