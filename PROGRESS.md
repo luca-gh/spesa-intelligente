@@ -1,5 +1,9 @@
 # Avanzamento
 
+## Categoria Prodotti dal mondo — 5 dicembre 2026
+
+Aggiunta su richiesta la categoria Prodotti dal mondo ai dati della famiglia, senza duplicati. Verificata la presenza anche nell’ordine delle categorie di tutti e tre i supermercati. È un aggiornamento dei dati eseguito direttamente nel database: non richiede modifiche al codice, migrazioni o aggiornamento della PWA.
+
 ## Lista compatta e modifica completa — 4 dicembre 2026
 
 Ogni articolo mostra inizialmente solo il nome completo (nome, marca e variante quando specificate). Un dettaglio nativo indipendente per riga rivela quantità, formato, prezzi e azioni. Modifica prodotto riusa il modulo di inserimento, con ricerca, marca, variante, formato, quantità, unità, nome libero, categoria e note. Inserimento senza spiegazioni statiche e placeholder Scrivi nome. Articoli liberi raggruppati per categoria anche nell’ordine del supermercato; categoria Dolci aggiunta alle famiglie esistenti e alle nuove.
