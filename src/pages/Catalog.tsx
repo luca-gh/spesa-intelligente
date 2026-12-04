@@ -55,10 +55,25 @@ export function Catalog() {
   const [initialDiscount, setInitialDiscount] = useState('')
   const [formatDraft, setFormatDraft] = useState({ size: '', unit: '' })
   const [initialBasis, setInitialBasis] = useState<PriceBasis>('package')
+  const [catalogParams, setCatalogParams] = useSearchParams()
   const [prefill, setPrefill] = useState<
     (BarcodeProduct & { category: string; variant?: string; message?: string }) | null
-  >(null)
-  const [catalogParams, setCatalogParams] = useSearchParams()
+  >(() => {
+    const barcode = catalogParams.get('barcode') ?? ''
+    return validBarcode(barcode)
+      ? {
+          barcode,
+          name: '',
+          brand: '',
+          size: '',
+          unit: '',
+          category: '',
+          categories: [],
+          sourceUrl: '',
+          message: 'Codice acquisito. Compila i dati del prodotto.',
+        }
+      : null
+  })
   const navigate = useNavigate()
   const fromList = catalogParams.get('origine') === 'lista'
   const [revision, setRevision] = useState(0)
@@ -172,6 +187,7 @@ export function Catalog() {
             onOpen={(id) => selectProduct(`specific:${id}`)}
             onCodeOnly={(barcode, message) => {
               const draft = readDraft()
+              if (prefill?.barcode === barcode && text(draft, 'barcode') === barcode) return
               setPrefill({
                 barcode,
                 message,

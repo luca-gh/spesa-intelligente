@@ -2,6 +2,8 @@
 
 ## Lista compatta e modifica completa — 4 dicembre 2026
 
+Il passaggio lista→catalogo con EAN inizializza il codice già al primo render, senza ricreare il modulo se il codice è già presente: evita di perdere il nome digitato durante l’inizializzazione. Dodici prove ripetute del passaggio e del layout mobile PASS dopo la correzione.
+
 - 113 test in 20 file, lint e TypeScript PASS. Eliminati i test della ricerca remota barcode rimossa; aggiunta prova PostgreSQL dell’editor completo. Ordini categorie verificati anche con la nuova Dolci predefinita.
 - SQL locale e Supabase reale PASS con rollback: categoria libera, Dolci per nuova famiglia, identità dell’articolo e dei contributi conservata, preferenze complete e conversione in articolo libero, variante incompatibile e versione obsoleta respinte senza righe temporanee o incrementi di versione, collegamento ricetta preservato e quantità totale esatta. Conversione g/kg degli acquisti esistenti verificata; dimensioni incompatibili respinte atomicamente. Categoria eliminata azzera il riferimento, categoria estranea e modifica di altra famiglia negate; anon negato e RPC pubblica invoker.
 - 24 prove mirate PASS su desktop/mobile Chromium e WebKit iPhone/iPad: dettagli inizialmente chiusi e indipendenti, nome/marca/variante, rimozione/ripristino, modifica con formato/quantità/note, errore recuperabile e passaggio a libero con categoria. Barra inferiore al bordo durante scroll/ridimensionamento; font intestazioni uguali; nessuna richiesta al proxy o alle banche dati barcode. Axe e screenshot mobile verificati. Un caso preesistente ha individuato la gestione delle confezioni nell’editor: corretta e ripetuta PASS nei tre profili interessati.
