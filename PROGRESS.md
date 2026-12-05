@@ -1,5 +1,9 @@
 # Avanzamento
 
+## Variante senza marca duplicata nelle card — 5 dicembre 2026
+
+Nelle card del confronto prezzi la riga della variante mostra solo la variante, sia per il prezzo intero sia per quello scontato. Intestazioni e ordine per marca invariati. Lint, TypeScript/build e quattro prove browser mirate su desktop/mobile Chromium e WebKit iPhone/iPad PASS.
+
 ## Tre azioni e rimozione definitiva dalla lista — 5 dicembre 2026
 
 Migrazione 20261205165057 applicata: puliti i 64 articoli già rimossi e le due vecchie registrazioni d’acquisto collegate; verifica finale zero righe rimosse. Probe SQL locale e reale PASS con rollback delle fixture. Ora 25 migrazioni allineate; advisor sicurezza: definer pubblici preesistenti ridotti da 18 a 17, nessun nuovo avviso.

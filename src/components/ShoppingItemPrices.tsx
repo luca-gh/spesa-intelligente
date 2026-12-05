@@ -50,9 +50,7 @@ export function ShoppingItemPrices({
             {product && price?.price_amount != null && (
               <>
                 {product.variant && (
-                  <div className="price-variant">
-                    {[product.brand, product.variant].filter(Boolean).join(' · ')}
-                  </div>
+                  <div className="price-variant">{product.variant}</div>
                 )}
                 <small>
                   {unitPriceLabel(storePrice(price.price_amount, store, false), product, price.price_basis)}
@@ -66,9 +64,7 @@ export function ShoppingItemPrices({
               {discountedProduct && discountedPrice?.discounted_price_amount != null && (
                 <>
                   {discountedProduct.variant && (
-                    <div className="price-variant">
-                      {[discountedProduct.brand, discountedProduct.variant].filter(Boolean).join(' · ')}
-                    </div>
+                    <div className="price-variant">{discountedProduct.variant}</div>
                   )}
                   <small>
                     {unitPriceLabel(
