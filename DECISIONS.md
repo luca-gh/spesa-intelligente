@@ -1,5 +1,11 @@
 # Decisioni tecniche
 
+## Eliminazione delle voci della lista — 5 dicembre 2026
+
+remove_list_item diventa un wrapper invoker di un helper privato che controlla famiglia e versione, blocca la lista e cancella solo la voce richiesta e i relativi dati dipendenti. Nessuna cancellazione dei prodotti del catalogo o dei prezzi. Il vecchio set_list_item_removed(true) usa la stessa eliminazione; false non ripristina dati cancellati. Pulizia delle righe archived_at esistenti e vincolo archived_at IS NULL per impedire nuovi archivi nascosti; colonna legacy mantenuta per compatibilità dei client.
+
+Il comando Modifica articolo nel catalogo apre il normale editor tramite una chiave esplicita generic:/specific:. Una richiesta generica con più schede non sceglie automaticamente una marca: l’utente seleziona quella da modificare. Salvataggio e prezzi usano lo stesso percorso del catalogo; al termine si torna alla lista senza aggiungere una voce. Le varianti mostrate accanto ai prezzi appartengono alle schede effettivamente scelte dal confronto, separatamente per intero e scontato, mantenendo invariati gli importi.
+
 ## Editor condiviso e lista compatta — 4 dicembre 2026
 
 AddListItemForm gestisce aggiunta e modifica con gli stessi campi. La quantità in modifica è il totale richiesto: il backend ne ridistribuisce proporzionalmente i contributi, mantenendone gli identificativi e le origini ricetta/piano; arrotondamenti cumulativi garantiscono il totale esatto. L’identificativo dell’articolo e i suoi acquisti restano collegati. Un acquisto già registrato impedisce solo i cambi fra dimensioni incompatibili; g/kg e ml/l vengono convertiti atomicamente. Il salvataggio non elimina e reinserisce l’articolo esistente. Una riga temporanea validata dagli helper precedenti viene eliminata nella stessa transazione; nessuna riga temporanea sopravvive al commit.

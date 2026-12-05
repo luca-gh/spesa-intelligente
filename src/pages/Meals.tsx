@@ -55,9 +55,7 @@ export function Recipes() {
       {recipe && (
         <Panel title={recipe.title}>
           <div className="inline">
-            <p className="muted">
-              Aggiungere ingredienti rimette in lista gli eventuali articoli rimossi corrispondenti.
-            </p>
+            <p className="muted">Gli ingredienti mancanti vengono aggiunti alla lista.</p>
             <label className="field">
               Porzioni richieste
               <input
@@ -642,17 +640,6 @@ export function Meals() {
             {preview && (
               <div className="diff" ref={previewRoot} tabIndex={-1}>
                 <h3>Anteprima · versione lista {preview.version}</h3>
-                {data.shopping_list_items
-                  .filter(
-                    (i) =>
-                      i.list_id === preview.listId &&
-                      i.archived_at &&
-                      !i.preferred_variant &&
-                      preview.rows.some((r) => r.product_id === i.generic_product_id && r.unit === i.unit),
-                  )
-                  .map((i) => (
-                    <p key={i.id}>Verrà rimesso nella lista l’articolo rimosso: {i.name}.</p>
-                  ))}
                 {preview.changes.length ? (
                   preview.changes.map((c) => (
                     <p key={c.itemId}>

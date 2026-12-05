@@ -1,5 +1,13 @@
 # Avanzamento
 
+## Tre azioni e rimozione definitiva dalla lista — 5 dicembre 2026
+
+Migrazione 20261205165057 applicata: puliti i 64 articoli già rimossi e le due vecchie registrazioni d’acquisto collegate; verifica finale zero righe rimosse. Probe SQL locale e reale PASS con rollback delle fixture. Ora 25 migrazioni allineate; advisor sicurezza: definer pubblici preesistenti ridotti da 18 a 17, nessun nuovo avviso.
+
+Articoli chiusi più ravvicinati, senza padding ereditato dai dettagli generici. Espandendo restano i prezzi e tre azioni: Rimuovi dalla lista, Modifica articolo nella lista (editor completo condiviso) e Modifica articolo nel catalogo (scheda e prezzi originali, con ritorno alla lista). Per voci generiche con più schede compatibili si sceglie marca/variante/formato; per articoli liberi il comando catalogo è disabilitato con spiegazione. Ogni prezzo intero o scontato mostra anche marca e variante della scheda effettivamente confrontata. Tolti scanner e barcode manuale da aggiunta/modifica della lista; il catalogo conserva la propria scansione.
+
+Rimozione ora definitiva, con controllo famiglia/versione e pulizia dei contributi, degli acquisti collegati e delle vecchie stime che citano l’articolo. Schede del catalogo, prezzi, ricette, piani e altri articoli preservati. Comandi legacy di rimozione adattati alla cancellazione definitiva e ripristino respinto; vincolo impedisce nuove righe rimosse nascoste. Eliminati pannello dei rimossi, ripristino e avvisi di ripristino nei pasti. Migrazione e probe verificano anche la pulizia una tantum dei vecchi rimossi.
+
 ## Categoria Prodotti dal mondo — 5 dicembre 2026
 
 Aggiunta su richiesta la categoria Prodotti dal mondo ai dati della famiglia, senza duplicati. Verificata la presenza anche nell’ordine delle categorie di tutti e tre i supermercati. È un aggiornamento dei dati eseguito direttamente nel database: non richiede modifiche al codice, migrazioni o aggiornamento della PWA.

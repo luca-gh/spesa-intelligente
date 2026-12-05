@@ -8,7 +8,6 @@ import { rpc } from '../data/client'
 import { bulkPriceUnit, listProductChoices, listProductGroups, productFormat } from '../data/catalog'
 import { convert, quantity, units, type Unit } from '../domain/math'
 import { Submit } from './ui'
-import { ListBarcodePicker } from './ListBarcodePicker'
 import { SearchSelect } from './SearchSelect'
 
 export function AddListItemForm({
@@ -48,7 +47,6 @@ export function AddListItemForm({
   const [requested, setRequested] = useState(item ? itemQuantity(item).requested : '1')
   const [unit, setUnit] = useState<Unit>(item?.unit ?? 'pz')
   const [error, setError] = useState('')
-  const [scanRevision, setScanRevision] = useState(0)
   const [params, setParams] = useSearchParams()
   const incomingProduct = params.get('prodotto')
   const groups = listProductGroups(data)
@@ -185,7 +183,6 @@ export function AddListItemForm({
     )
     if (saved) {
       chooseProduct('')
-      setScanRevision((v) => v + 1)
       setCategory('')
       setNote('')
       onSaved?.()
@@ -194,7 +191,6 @@ export function AddListItemForm({
 
   return (
     <>
-      <ListBarcodePicker key={scanRevision} onSelect={(id) => chooseProduct(id)} />
       <form
         className="form item-form"
         aria-label={item ? 'Modifica articolo della lista' : 'Aggiungi un articolo alla lista'}

@@ -38,7 +38,7 @@ begin
  begin
   perform public.set_record_archived('specific_products',p,true);
   raise exception 'General archiving still allowed';
- exception when raise_exception then if sqlerrm<>'Accesso negato' then raise; end if; end;
+ exception when insufficient_privilege or raise_exception then if sqlerrm<>'Accesso negato' then raise; end if; end;
  begin
   update public.specific_products set archived_at=now() where id=p;
   raise exception 'Direct archive accepted';
@@ -47,14 +47,10 @@ begin
  i:=public.add_list_item(l,'Elemento fixture',2,'pz');
  select version into v from public.shopping_lists where id=l;
  perform public.set_list_item_removed(i,true,v);
- if not exists(select 1 from public.shopping_list_items where id=i and archived_at is not null) then raise exception 'List removal failed'; end if;
- begin
-  perform public.set_list_item_removed(i,false,v);
-  raise exception 'Stale version accepted';
- exception when raise_exception then if sqlerrm not like 'Lista modificata:%' then raise; end if; end;
+ if exists(select 1 from public.shopping_list_items where id=i) then raise exception 'List removal failed'; end if;
  select version into v from public.shopping_lists where id=l;
- perform public.set_record_archived('shopping_list_items',i,false,v);
- if not exists(select 1 from public.shopping_list_items where id=i and archived_at is null) then raise exception 'Legacy list restore failed'; end if;
+ begin perform public.set_record_archived('shopping_list_items',i,false,v); raise exception 'Restore accepted';
+ exception when raise_exception then if sqlerrm not like 'Articolo rimosso definitivamente:%' then raise; end if; end;
  perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
  begin
   perform public.save_catalog_product_with_prices(body,s,1,0,'package');
@@ -63,7 +59,7 @@ begin
  begin
   perform public.set_list_item_removed(i,true,v);
   raise exception 'Foreign list removal allowed';
- exception when raise_exception then if sqlerrm<>'Accesso negato' then raise; end if; end;
+ exception when insufficient_privilege or raise_exception then if sqlerrm<>'Accesso negato' then raise; end if; end;
 end $$;
 reset role;
 do $$ begin

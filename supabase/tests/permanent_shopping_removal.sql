@@ -1,0 +1,45 @@
+begin;
+set local statement_timeout='30s';
+create temporary table removal_context(id uuid) on commit drop;
+insert into removal_context values(gen_random_uuid());
+insert into auth.users(id,aud,role,email,created_at,updated_at) select id,'authenticated','authenticated','removal-'||id||'@example.invalid',now(),now() from removal_context;
+select set_config('request.jwt.claim.sub',(select id::text from removal_context),true);
+set local role authenticated;
+do $$
+declare u uuid:=auth.uid(); h uuid; l uuid; p uuid; g uuid; s uuid; i uuid; keep uuid; r uuid; v integer; bought uuid; snapshot uuid; safe_snapshot uuid;
+begin
+ h:=public.create_household('Fixture rimozione definitiva'); l:=public.ensure_shopping_list(h);
+ p:=(public.save_catalog_product('Yogurt rimozione',p_brand:='A',p_variant:='Vaniglia',p_quantity:=500,p_unit:='g')->>'id')::uuid;
+ select generic_product_id into g from public.specific_products where id=p;
+ insert into public.stores(household_id,name) values(h,'Negozio rimozione') returning id into s;
+ perform public.set_product_prices(p,s,4,3,'package');
+ i:=public.save_shopping_item(l,'Yogurt rimozione',500,'g',g);
+ keep:=public.save_shopping_item(l,'Da conservare',2,'pz');
+ r:=public.save_recipe('Ricetta da conservare',1,'',null,jsonb_build_array(jsonb_build_object('product_id',g,'quantity',100,'unit','g')));
+ perform public.add_recipe_to_list(r,l,1,gen_random_uuid());
+ bought:=public.record_purchase(gen_random_uuid(),i,100,1,s,p);
+ snapshot:=public.save_estimate(l,s,1,1,current_date,jsonb_build_object('nested',jsonb_build_object('itemId',i)));
+ safe_snapshot:=public.save_estimate(l,s,1,1,current_date,jsonb_build_object('itemId',keep));
+ select version into v from public.shopping_lists where id=l;
+ begin perform public.remove_list_item(i,v-1); raise exception 'Stale delete allowed'; exception when raise_exception then if sqlerrm not like 'Lista modificata:%' then raise; end if; end;
+ if not exists(select 1 from public.purchases where id=bought) then raise exception 'Partial stale delete'; end if;
+ perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
+ begin perform public.remove_list_item(i,v); raise exception 'Foreign delete allowed'; exception when insufficient_privilege then null; end;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ perform public.remove_list_item(i,v);
+ if exists(select 1 from public.shopping_list_items where id=i) or exists(select 1 from public.list_item_contributions where item_id=i) or exists(select 1 from public.purchases where id=bought) then raise exception 'Removed data retained'; end if;
+ if exists(select 1 from public.price_estimate_snapshots where id=snapshot) or not exists(select 1 from public.price_estimate_snapshots where id=safe_snapshot) then raise exception 'Snapshot cleanup not selective'; end if;
+ if not exists(select 1 from public.specific_products where id=p) or not exists(select 1 from public.product_prices where specific_product_id=p and store_id=s and price_amount=4 and discounted_price_amount=3) or not exists(select 1 from public.recipes where id=r) or not exists(select 1 from public.shopping_list_items where id=keep) then raise exception 'Unrelated data deleted'; end if;
+ if (select version from public.shopping_lists where id=l)<>v+1 then raise exception 'Version not incremented once'; end if;
+ select version into v from public.shopping_lists where id=l;
+ perform public.set_list_item_removed(keep,true,v);
+ if exists(select 1 from public.shopping_list_items where id=keep) then raise exception 'Legacy soft delete retained'; end if;
+ begin perform public.set_list_item_removed(keep,false,v+1); raise exception 'Restore allowed'; exception when raise_exception then if sqlerrm not like 'Articolo rimosso definitivamente:%' then raise; end if; end;
+end $$;
+reset role;
+do $$ begin
+ if has_function_privilege('anon','public.remove_list_item(uuid,integer)','execute') then raise exception 'Anonymous delete allowed'; end if;
+ if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='remove_list_item' and p.prosecdef) then raise exception 'Public definer'; end if;
+end $$;
+rollback;
+select 'PASS' as status;

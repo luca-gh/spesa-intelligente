@@ -22,6 +22,10 @@ beforeAll(async () => {
     await db.exec(readFileSync('supabase/migrations/' + file, 'utf8'))
 }, 60000)
 afterAll(() => db.close())
+it('rimozione definitiva dalla lista: acquisti collegati, versioni, catalogo preservato e RLS', async () => {
+  const result = await db.exec(readFileSync('supabase/tests/permanent_shopping_removal.sql', 'utf8'))
+  expect(result.at(-1)?.rows[0]).toMatchObject({ status: 'PASS' })
+}, 60000)
 it('editor lista completo: categoria, variante, identità, contributi e isolamento', async () => {
   const result = await db.exec(readFileSync('supabase/tests/shopping_item_editor.sql', 'utf8'))
   expect(result.at(-1)?.rows[0]).toMatchObject({ status: 'PASS' })

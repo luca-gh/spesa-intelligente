@@ -948,17 +948,26 @@ small {
   margin: 22px 0;
 }
 .shopping-item {
-  padding: 4px 0;
+  padding: 0;
   border-bottom: 1px solid var(--border);
+}
+.shopping-item-details {
+  padding: 0;
+  border: 0;
 }
 .shopping-item-details > summary {
   cursor: pointer;
-  padding: 14px 4px;
-  min-height: 48px;
+  padding: 5px 4px;
+  min-height: 34px;
   overflow-wrap: anywhere;
 }
 .shopping-item-details[open] {
   padding-bottom: 14px;
+}
+.price-variant {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
 }
 .catalog-products th {
   font-size: 12px;

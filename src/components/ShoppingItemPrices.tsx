@@ -49,6 +49,11 @@ export function ShoppingItemPrices({
             {line?.amount === null || line?.amount === undefined ? '-' : euro(line.amount)}
             {product && price?.price_amount != null && (
               <>
+                {product.variant && (
+                  <div className="price-variant">
+                    {[product.brand, product.variant].filter(Boolean).join(' · ')}
+                  </div>
+                )}
                 <small>
                   {unitPriceLabel(storePrice(price.price_amount, store, false), product, price.price_basis)}
                 </small>
@@ -60,6 +65,11 @@ export function ShoppingItemPrices({
               {discountedLine?.amount != null ? euro(discountedLine.amount) : '-'}
               {discountedProduct && discountedPrice?.discounted_price_amount != null && (
                 <>
+                  {discountedProduct.variant && (
+                    <div className="price-variant">
+                      {[discountedProduct.brand, discountedProduct.variant].filter(Boolean).join(' · ')}
+                    </div>
+                  )}
                   <small>
                     {unitPriceLabel(
                       storePrice(discountedPrice.discounted_price_amount, store, false),

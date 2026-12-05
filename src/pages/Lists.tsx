@@ -1,17 +1,17 @@
 import { unitLabel } from '../domain/math'
 import { useState } from 'react'
 import Decimal from 'decimal.js'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../data/context'
 import { rpc } from '../data/client'
 import { AddListItemForm } from '../components/AddListItemForm'
 import { CurrentPriceComparison } from '../components/CurrentPriceComparison'
 import { shoppingPrices } from '../data/shoppingPrices'
 import { ShoppingItemPrices } from '../components/ShoppingItemPrices'
-import { ListItemPrices } from '../components/ListItemPrices'
+import { matchesShoppingProduct } from '../domain/currentPrices'
 import { PamDiscountToggle } from '../components/PamDiscountToggle'
 import type { Item } from '../data/types'
-import { productFormat, storeCategories } from '../data/catalog'
+import { catalogProducts, productFormat, storeCategories } from '../data/catalog'
 import { Empty, Panel, SectionTitle } from '../components/ui'
 
 export function Lists() {
@@ -26,12 +26,12 @@ export function Lists() {
 
 function ListDetail({ id }: { id: string }) {
   const { data, household, itemQuantity, act, busy, online } = useApp()
-  const [showRemoved, setShowRemoved] = useState(false)
+  const navigate = useNavigate()
   const [storeId, setStoreId] = useState(() => localStorage.getItem(`shopping-store:${household!.id}`) ?? '')
   const store = data.stores.find((s) => s.id === storeId && !s.archived_at)
   const [search, setSearch] = useState('')
   const [edit, setEdit] = useState<string | null>(null)
-  const [priceEdit, setPriceEdit] = useState<string | null>(null)
+  const [catalogEdit, setCatalogEdit] = useState<string | null>(null)
   const [sort, setSort] = useState('category')
   const list = data.shopping_lists.find((l) => l.id === id)!
   const items = data.shopping_list_items
@@ -56,24 +56,26 @@ function ListDetail({ id }: { id: string }) {
   const groups = [...new Set(pending.map((i) => categoryFor(i)?.id ?? ''))].sort(
     (a, b) => (order.get(a) ?? Number.MAX_SAFE_INTEGER) - (order.get(b) ?? Number.MAX_SAFE_INTEGER),
   )
-  const setRemoved = (item: Item, removed: boolean) =>
-    act(
-      async () => {
-        await rpc('set_list_item_removed', {
-          p_id: item.id,
-          p_removed: removed,
-          p_version: list.version,
-        })
-        setEdit(null)
-        setPriceEdit(null)
-      },
-      removed ? 'Articolo rimosso dalla lista.' : 'Articolo rimesso nella lista.',
-    )
+  const removeItem = (item: Item) =>
+    act(async () => {
+      await rpc('remove_list_item', { p_item: item.id, p_version: list.version })
+      setEdit(null)
+      setCatalogEdit(null)
+    }, 'Articolo eliminato dalla lista.')
+  const openCatalog = (key: string) =>
+    navigate('/catalogo?modifica=' + encodeURIComponent(key) + '&origine=lista-modifica')
   const renderItem = (item: Item) => {
     const q = itemQuantity(item)
     const specific = data.specific_products.find((s) => s.id === item.specific_product_id)
     const brand = specific?.brand ?? item.preferred_brand
     const variant = variantFor(item)
+    const catalogEntries = catalogProducts(data).filter(
+      (entry) =>
+        !entry.product.archived_at &&
+        (entry.kind === 'specific'
+          ? matchesShoppingProduct({ ...item, quantity: '1' }, entry.product)
+          : entry.product.id === item.generic_product_id),
+    )
     const format =
       specific ??
       (item.preferred_package_quantity && item.preferred_package_unit
@@ -111,7 +113,7 @@ function ListDetail({ id }: { id: string }) {
               type="button"
               className="button secondary"
               disabled={busy || !online}
-              onClick={() => void setRemoved(item, true)}
+              onClick={() => void removeItem(item)}
               aria-label={`Rimuovi dalla lista ${item.name}`}
             >
               Rimuovi dalla lista
@@ -122,19 +124,55 @@ function ListDetail({ id }: { id: string }) {
                 className="text-button"
                 onClick={() => setEdit(edit === item.id ? null : item.id)}
               >
-                Modifica prodotto
+                Modifica articolo nella lista
               </button>
               <button
                 type="button"
                 className="text-button"
-                aria-expanded={priceEdit === item.id}
-                onClick={() => setPriceEdit(priceEdit === item.id ? null : item.id)}
+                disabled={!catalogEntries.length}
+                title={!catalogEntries.length ? 'Articolo libero: non è presente nel catalogo.' : undefined}
+                onClick={() => {
+                  if (catalogEntries.length === 1)
+                    openCatalog(catalogEntries[0].kind + ':' + catalogEntries[0].product.id)
+                  else setCatalogEdit(catalogEdit === item.id ? null : item.id)
+                }}
               >
-                Modifica prezzo
+                Modifica articolo nel catalogo
               </button>
             </div>
           </div>
-          {priceEdit === item.id && <ListItemPrices item={item} storeId={store?.id ?? ''} />}
+          {catalogEdit === item.id && (
+            <label className="field">
+              Articolo del catalogo
+              <select
+                aria-label="Articolo del catalogo"
+                value=""
+                onChange={(event) => {
+                  if (event.target.value) openCatalog(event.target.value)
+                }}
+              >
+                <option value="">Scegli la scheda da modificare</option>
+                {catalogEntries.map((entry) => (
+                  <option
+                    key={entry.kind + ':' + entry.product.id}
+                    value={entry.kind + ':' + entry.product.id}
+                  >
+                    {[
+                      entry.product.name,
+                      entry.kind === 'specific' ? entry.product.brand : '',
+                      entry.kind === 'specific' ? entry.product.variant : '',
+                      entry.kind === 'specific' ? productFormat(entry.product) : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!catalogEntries.length && (
+            <small className="muted">Articolo libero, non presente nel catalogo.</small>
+          )}
           {edit === item.id && (
             <AddListItemForm key={item.id} listId={id} item={item} onSaved={() => setEdit(null)} />
           )}
@@ -184,8 +222,8 @@ function ListDetail({ id }: { id: string }) {
         </p>
       )}
       <p className="muted">
-        Aggiungi ciò che serve e rimuovi ciò che hai preso. Puoi rimettere gli articoli rimossi nella lista.
-        Puoi aggiornare i prezzi qui oppure dal <Link to="/catalogo">Catalogo</Link>.
+        Aggiungi ciò che serve e rimuovi ciò che hai preso. La rimozione dalla lista è definitiva. Puoi
+        aggiornare i prezzi dal <Link to="/catalogo">Catalogo</Link>.
       </p>
       <Panel title="Prezzi previsti per supermercato">
         <CurrentPriceComparison compact estimates={estimates} discountEstimates={discountEstimates} />
@@ -248,33 +286,6 @@ function ListDetail({ id }: { id: string }) {
       <Panel title="Aggiungi alla lista">
         <AddListItemForm key={id} listId={id} />
       </Panel>
-      <label className="checkbox">
-        <input
-          type="checkbox"
-          checked={showRemoved}
-          onChange={(event) => setShowRemoved(event.target.checked)}
-        />
-        Mostra articoli rimossi
-      </label>
-      {showRemoved && (
-        <Panel title="Articoli rimossi dalla lista">
-          {data.shopping_list_items
-            .filter((i) => i.list_id === id && i.archived_at)
-            .map((item) => (
-              <div className="data-row" key={item.id}>
-                <span>{[item.name, brandFor(item), variantFor(item)].filter(Boolean).join(' · ')}</span>
-                <button
-                  type="button"
-                  className="text-button"
-                  disabled={busy || !online}
-                  onClick={() => void setRemoved(item, false)}
-                >
-                  Rimetti nella lista
-                </button>
-              </div>
-            ))}
-        </Panel>
-      )}
       {!!done.length && (
         <details className="panel">
           <summary>Articoli già acquistati in precedenza</summary>

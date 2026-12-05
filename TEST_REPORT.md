@@ -1,5 +1,12 @@
 # Rapporto test
 
+## Rimozione definitiva e tre azioni — 5 dicembre 2026
+
+- 115 test in 21 file, lint, TypeScript e build PASS. Prova di migrazione da schema precedente: rimossi e acquisti collegati cancellati, contributi coerenti, voce attiva/catalogo/prezzi preservati e versione lista incrementata.
+- Probe PostgreSQL locale e Supabase reale PASS con rollback: eliminazione con vecchi acquisti e contributi ricetta, versioni obsolete respinte senza effetti parziali, catalogo/prezzi/ricette/altri articoli conservati, pulizia selettiva delle stime legacy, chiamata da altra famiglia e anon negati. Wrapper legacy rimuove definitivamente e non ripristina. 64 vecchi rimossi e due acquisti collegati puliti; controllo finale zero rimossi.
+- 20 prove mirate su desktop/mobile Chromium e WebKit iPhone/iPad PASS: dettagli chiusi e compatti, tre pulsanti, cancellazione persistente, nessun pannello rimossi o scanner della lista, editor lista completo, scelta della scheda di catalogo e ritorno senza duplicati, variante nei prezzi interi/scontati e unitari invariati. La misura delle righe ha individuato e corretto il padding ereditato dai dettagli generici.
+- Migrazione 20261205165057 allineata, 25 totali. Advisor sicurezza senza nuovi avvisi, un definer pubblico preesistente in meno (17). I collaudi su dispositivi fisici e multiaccount già rinviati restano tali.
+
 ## Lista compatta e modifica completa — 4 dicembre 2026
 
 Il passaggio lista→catalogo con EAN inizializza il codice già al primo render, senza ricreare il modulo se il codice è già presente: evita di perdere il nome digitato durante l’inizializzazione. Dodici prove ripetute del passaggio e del layout mobile PASS dopo la correzione.

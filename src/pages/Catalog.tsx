@@ -40,6 +40,11 @@ import {
 
 export function Catalog() {
   const { data, act, busy, online } = useApp()
+  const [catalogParams, setCatalogParams] = useSearchParams()
+  const requestedEdit = catalogParams.get('modifica')
+  const initialEdit = catalogProducts(data).find(
+    (entry) => entry.kind + ':' + entry.product.id === requestedEdit,
+  )
   const stores = data.stores.filter((s) => !s.archived_at).sort((a, b) => a.name.localeCompare(b.name, 'it'))
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<{ key: 'name' | 'brand' | 'category'; descending: boolean }>({
@@ -49,13 +54,16 @@ export function Catalog() {
   const sortBy = (key: typeof sort.key) =>
     setSort((current) => ({ key, descending: current.key === key && !current.descending }))
   const [productsExpanded, setProductsExpanded] = useState(true)
-  const [selected, setSelected] = useState('')
+  const [selected, setSelected] = useState(initialEdit ? requestedEdit! : '')
   const [initialStore, setInitialStore] = useState('')
   const [initialAmount, setInitialAmount] = useState('')
   const [initialDiscount, setInitialDiscount] = useState('')
-  const [formatDraft, setFormatDraft] = useState({ size: '', unit: '' })
+  const [formatDraft, setFormatDraft] = useState(() =>
+    initialEdit?.kind === 'specific'
+      ? catalogFormatFields(initialEdit.product.package_quantity, initialEdit.product.package_unit)
+      : { size: '', unit: '' },
+  )
   const [initialBasis, setInitialBasis] = useState<PriceBasis>('package')
-  const [catalogParams, setCatalogParams] = useSearchParams()
   const [prefill, setPrefill] = useState<
     (BarcodeProduct & { category: string; variant?: string; message?: string }) | null
   >(() => {
@@ -76,6 +84,7 @@ export function Catalog() {
   })
   const navigate = useNavigate()
   const fromList = catalogParams.get('origine') === 'lista'
+  const fromListEdit = catalogParams.get('origine') === 'lista-modifica'
   const [revision, setRevision] = useState(0)
   const editor = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -165,6 +174,17 @@ export function Catalog() {
         <p className="callout">
           Completa e salva il prodotto: tornerai alla lista con il prodotto selezionato. Potrai controllare la
           quantità e premere Aggiungi. <Link to="/liste">Torna alla lista senza salvare</Link>
+        </p>
+      )}
+      {fromListEdit && (
+        <p className="callout">
+          Modifica la scheda del catalogo e salva per tornare alla lista.{' '}
+          <Link to="/liste">Torna alla lista senza salvare</Link>
+        </p>
+      )}
+      {requestedEdit && !initialEdit && (
+        <p role="status" className="callout">
+          Il prodotto non è più disponibile nel catalogo.
         </p>
       )}
       <Panel title={editing ? 'Modifica prodotto' : 'Nuovo prodotto'}>
@@ -261,7 +281,8 @@ export function Catalog() {
                   )
                 : await rpc('save_catalog_product', values)
               selectProduct('')
-              if (fromList && typeof saved?.id === 'string')
+              if (fromListEdit) navigate('/liste', { replace: true })
+              else if (fromList && typeof saved?.id === 'string')
                 navigate(`/liste?prodotto=${encodeURIComponent(saved.id)}`, { replace: true })
             }}
           >

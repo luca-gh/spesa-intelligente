@@ -55,7 +55,7 @@ begin
   insert into public.store_discount_rules(household_id,store_id,name,percentage,weekdays,valid_from,excluded_product_ids)
     values(h,store,'Regola conservata',10,array[1],current_date,array[keep,product,food]) returning id into rule;
   snapshot:=public.save_estimate(l,store,2,1,current_date,jsonb_build_object('lines',jsonb_build_array(jsonb_build_object('productId',product))));
-  perform public.save_estimate(l,store,2,1,current_date,jsonb_build_object('nested',jsonb_build_object('itemId',hidden)));
+  perform public.save_estimate(l,store,2,1,current_date,jsonb_build_object('nested',jsonb_build_object('itemId',item)));
   safe_snapshot:=public.save_estimate(l,store,5,1,current_date,jsonb_build_object('lines',jsonb_build_array(jsonb_build_object('productId',keep,'itemId',plain))));
   select version into version_before from public.shopping_lists where id=l;
   select version into plan_before from public.meal_plans where id=plan;
