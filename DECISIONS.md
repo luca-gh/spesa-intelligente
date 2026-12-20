@@ -1,5 +1,9 @@
 # Decisioni tecniche
 
+## Criteri del catalogo — 20 dicembre 2026
+
+Il numero di articoli con prezzo usa gli stessi prodotti attivi del riepilogo, conta ogni scheda una volta ed esclude prezzi di negozi archiviati. Ordinamento prezzi: importo visualizzato comprensivo di PAM, negozio facoltativo e scenario esplicito, valori mancanti sempre in fondo. Non si convertono €/kg, €/l e prezzi del prodotto fra loro ai fini dell’ordinamento: il tipo resta visibile. I formati vengono confrontati per unità base e quantità; le Azioni restano comandi. Ricerca catalogo tramite la normalizzazione condivisa dell’autocompletamento.
+
 ## Eliminazione delle voci della lista — 5 dicembre 2026
 
 remove_list_item diventa un wrapper invoker di un helper privato che controlla famiglia e versione, blocca la lista e cancella solo la voce richiesta e i relativi dati dipendenti. Nessuna cancellazione dei prodotti del catalogo o dei prezzi. Il vecchio set_list_item_removed(true) usa la stessa eliminazione; false non ripristina dati cancellati. Pulizia delle righe archived_at esistenti e vincolo archived_at IS NULL per impedire nuovi archivi nascosti; colonna legacy mantenuta per compatibilità dei client.

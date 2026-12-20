@@ -1,5 +1,11 @@
 # Rapporto test
 
+## Riepilogo, ordinamenti e ricerca catalogo — 20 dicembre 2026
+
+- 119 test in 22 file e lint/TypeScript PASS. Prove per tutti i criteri di ordinamento, direzioni, mancanti in fondo, formati g/kg equivalenti, selezione negozio/scenario, prezzo zero, PAM e conteggio unico dei prodotti con prezzo anche solo scontato.
+- Dieci prove browser mirate PASS su desktop/mobile Chromium e WebKit iPad: tre indicatori nell’ordine richiesto, ricerca per variante anche insieme al nome, tutti i campi ordinabili e direzioni accessibili, prezzi interi/scontati e scelta negozio, riepilogo indipendente da filtri e tabella riducibile, aggiunta diretta alla lista conservata.
+- Modifiche solo al Catalogo; nessuna modifica a database, prezzi o lista della spesa. Le Azioni restano comandi e non criteri di ordinamento.
+
 ## Rimozione definitiva e tre azioni — 5 dicembre 2026
 
 - 115 test in 21 file, lint, TypeScript e build PASS. Prova di migrazione da schema precedente: rimossi e acquisti collegati cancellati, contributi coerenti, voce attiva/catalogo/prezzi preservati e versione lista incrementata.

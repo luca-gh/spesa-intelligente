@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { sortCatalogProducts, type CatalogSortKey } from '../data/catalogOrder'
+import { matchingChoices } from '../domain/choices'
 import { BarcodeImport } from '../components/BarcodeImport'
 import { CategoryOrder } from '../components/CategoryOrder'
 import { CurrentPriceComparison } from '../components/CurrentPriceComparison'
@@ -47,12 +49,14 @@ export function Catalog() {
   )
   const stores = data.stores.filter((s) => !s.archived_at).sort((a, b) => a.name.localeCompare(b.name, 'it'))
   const [search, setSearch] = useState('')
-  const [sort, setSort] = useState<{ key: 'name' | 'brand' | 'category'; descending: boolean }>({
+  const [sort, setSort] = useState<{ key: CatalogSortKey; descending: boolean }>({
     key: 'name',
     descending: false,
   })
   const sortBy = (key: typeof sort.key) =>
     setSort((current) => ({ key, descending: current.key === key && !current.descending }))
+  const [sortStore, setSortStore] = useState('')
+  const [sortDiscounted, setSortDiscounted] = useState(false)
   const [productsExpanded, setProductsExpanded] = useState(true)
   const [selected, setSelected] = useState(initialEdit ? requestedEdit! : '')
   const [initialStore, setInitialStore] = useState('')
@@ -124,37 +128,27 @@ export function Catalog() {
     prefill?.size ?? details?.package_quantity,
     prefill?.unit ?? details?.package_unit,
   )
-  const query = search.trim().toLocaleLowerCase('it')
-  const products = allProducts
-    .filter(
-      (entry) =>
-        !entry.product.archived_at &&
+  const filteredProducts = allProducts.filter(
+    (entry) =>
+      !entry.product.archived_at &&
+      matchingChoices(
         [
-          entry.product.name,
-          entry.kind === 'specific' ? entry.product.brand : '',
-          entry.kind === 'specific' ? entry.product.barcode : '',
-        ]
-          .join(' ')
-          .toLocaleLowerCase('it')
-          .includes(query),
-    )
-    .sort((a, b) => {
-      const value = (entry: typeof a) =>
-        sort.key === 'brand'
-          ? entry.kind === 'specific'
-            ? entry.product.brand
-            : ''
-          : sort.key === 'category'
-            ? (data.categories.find((category) => category.id === entry.categoryId)?.name ?? 'Altri prodotti')
-            : entry.product.name
-      const compare = (left: string, right: string) =>
-        left.localeCompare(right, 'it', { sensitivity: 'base', numeric: true })
-      return (
-        (sort.descending ? -1 : 1) * compare(value(a), value(b)) ||
-        compare(a.product.name, b.product.name) ||
-        a.product.id.localeCompare(b.product.id)
-      )
-    })
+          {
+            value: entry.product.id,
+            label: [
+              entry.product.name,
+              entry.kind === 'specific' ? entry.product.brand : '',
+              entry.kind === 'specific' ? entry.product.variant : '',
+              entry.kind === 'specific' ? entry.product.barcode : '',
+            ].join(' '),
+          },
+        ],
+        search,
+      ).length > 0,
+  )
+
+  const products = sortCatalogProducts(filteredProducts, data, sort, sortStore, sortDiscounted)
+
   return (
     <>
       <SectionTitle eyebrow="SAPERE COSA SCEGLIERE" title="Il vostro catalogo." />
@@ -163,6 +157,10 @@ export function Catalog() {
           <div>
             <dt>Prodotti attivi</dt>
             <dd>{summary.products}</dd>
+          </div>
+          <div>
+            <dt>Articoli con almeno un prezzo</dt>
+            <dd>{summary.withPrices}</dd>
           </div>
           <div>
             <dt>Categorie</dt>
@@ -453,7 +451,7 @@ export function Catalog() {
       </Panel>
 
       <label className="field search-field">
-        Cerca prodotto, marca o barcode
+        Cerca prodotto, marca, variante o barcode
         <input
           value={search}
           onChange={(e) => {
@@ -463,6 +461,40 @@ export function Catalog() {
           placeholder="Es. latte parzialmente scremato…"
         />
       </label>
+      {sort.key === 'price' && (
+        <div className="grid-form">
+          <label className="field">
+            Supermercato per ordinare i prezzi
+            <select
+              aria-label="Supermercato per ordinare i prezzi"
+              value={sortStore}
+              onChange={(event) => setSortStore(event.target.value)}
+            >
+              <option value="">Prezzo più basso disponibile</option>
+              {stores.map((store) => (
+                <option key={store.id} value={store.id}>
+                  {store.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Prezzo da ordinare
+            <select
+              aria-label="Prezzo da ordinare"
+              value={sortDiscounted ? 'discounted' : 'regular'}
+              onChange={(event) => setSortDiscounted(event.target.value === 'discounted')}
+            >
+              <option value="regular">Prezzo</option>
+              <option value="discounted">Prezzo scontato</option>
+            </select>
+          </label>
+          <p className="muted">
+            Ordine per importo visualizzato; prodotti senza il prezzo scelto in fondo. Il tipo di prezzo
+            (prodotto, kg o l) resta indicato nelle card.
+          </p>
+        </div>
+      )}
       <details className="panel catalog-products" open={productsExpanded}>
         <summary
           onClick={(event) => {
@@ -476,16 +508,27 @@ export function Catalog() {
           <span className="text-button">{productsExpanded ? 'Riduci tabella' : 'Espandi tabella'}</span>
         </summary>
         <p className="muted">
-          Premi Prodotto, Marca o Categoria per ordinare; premi di nuovo per invertire l’ordine. Rimuovi dal
-          catalogo elimina definitivamente anche i dati collegati e i prezzi.
+          Premi un’intestazione per ordinare; premi di nuovo per invertire l’ordine. Rimuovi dal catalogo
+          elimina definitivamente anche i dati collegati e i prezzi.
         </p>
         <div className="table-wrap" tabIndex={0} role="region" aria-label="Prodotti del catalogo">
           <table>
             <thead>
               <tr>
-                <th aria-sort={sort.key === 'name' ? (sort.descending ? 'descending' : 'ascending') : 'none'}>
+                <th
+                  aria-sort={
+                    sort.key === 'name' || sort.key === 'variant'
+                      ? sort.descending
+                        ? 'descending'
+                        : 'ascending'
+                      : 'none'
+                  }
+                >
                   <button className="text-button" onClick={() => sortBy('name')}>
                     Prodotto
+                  </button>
+                  <button className="text-button" onClick={() => sortBy('variant')}>
+                    Variante
                   </button>
                 </th>
                 <th
@@ -495,8 +538,20 @@ export function Catalog() {
                     Marca
                   </button>
                 </th>
-                <th>Formato</th>
-                <th>Prezzi</th>
+                <th
+                  aria-sort={sort.key === 'format' ? (sort.descending ? 'descending' : 'ascending') : 'none'}
+                >
+                  <button className="text-button" onClick={() => sortBy('format')}>
+                    Formato
+                  </button>
+                </th>
+                <th
+                  aria-sort={sort.key === 'price' ? (sort.descending ? 'descending' : 'ascending') : 'none'}
+                >
+                  <button className="text-button" onClick={() => sortBy('price')}>
+                    Prezzi
+                  </button>
+                </th>
                 <th
                   aria-sort={
                     sort.key === 'category' ? (sort.descending ? 'descending' : 'ascending') : 'none'
@@ -506,7 +561,13 @@ export function Catalog() {
                     Categoria
                   </button>
                 </th>
-                <th>EAN</th>
+                <th
+                  aria-sort={sort.key === 'barcode' ? (sort.descending ? 'descending' : 'ascending') : 'none'}
+                >
+                  <button className="text-button" onClick={() => sortBy('barcode')}>
+                    EAN
+                  </button>
+                </th>
                 <th>Azioni</th>
               </tr>
             </thead>

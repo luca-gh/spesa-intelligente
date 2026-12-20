@@ -1,5 +1,9 @@
 # Avanzamento
 
+## Riepilogo, ordinamenti e ricerca catalogo — 20 dicembre 2026
+
+Riepilogo Catalogo con Articoli con almeno un prezzo in seconda posizione, conteggio unico per scheda attiva e negozi attivi, inclusi zero e solo scontato. Ordinamenti crescenti/decrescenti per prodotto, marca, variante, formato, prezzi, categoria ed EAN; dati mancanti in fondo, formato normalizzato per unità. Prezzi ordinabili per negozio e per intero/scontato, con minimo fra negozi come impostazione iniziale. Ricerca estesa alla variante, anche insieme a nome e marca e senza distinzione di accenti/maiuscole. Nessuna modifica al database.
+
 ## Variante senza marca duplicata nelle card — 5 dicembre 2026
 
 Nelle card del confronto prezzi la riga della variante mostra solo la variante, sia per il prezzo intero sia per quello scontato. Intestazioni e ordine per marca invariati. Lint, TypeScript/build e quattro prove browser mirate su desktop/mobile Chromium e WebKit iPhone/iPad PASS.

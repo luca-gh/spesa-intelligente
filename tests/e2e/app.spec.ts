@@ -1894,7 +1894,7 @@ test('catalogo prezzi: colonne ordinate, supermercati impilati e aggiunta dirett
   await page.goto('/catalogo')
   const table = page.getByRole('region', { name: 'Prodotti del catalogo', exact: true })
   await expect(table.getByRole('columnheader')).toHaveText([
-    'Prodotto',
+    /Prodotto\s*Variante/,
     'Marca',
     'Formato',
     'Prezzi',
@@ -2835,8 +2835,12 @@ test('catalogo: totali prodotti e categorie, tabella richiudibile e ricerca che 
   })
   await page.goto('/catalogo')
   const counts = page.locator('dl[aria-label="Totali del catalogo"]')
-  await expect(counts.locator('dt')).toHaveText(['Prodotti attivi', 'Categorie'])
-  await expect(counts.locator('dd')).toHaveText(['3', '4'])
+  await expect(counts.locator('dt')).toHaveText([
+    'Prodotti attivi',
+    'Articoli con almeno un prezzo',
+    'Categorie',
+  ])
+  await expect(counts.locator('dd')).toHaveText(['3', '0', '4'])
   expect(
     await counts.evaluate(
       (element) =>
@@ -2857,21 +2861,21 @@ test('catalogo: totali prodotti e categorie, tabella richiudibile e ricerca che 
   await toggle.press('Enter')
   await expect(page.locator('.catalog-products table')).toBeVisible()
   await toggle.press('Enter')
-  await page.getByLabel('Cerca prodotto, marca o barcode').fill('Latte')
+  await page.getByLabel('Cerca prodotto, marca, variante o barcode').fill('Latte')
   await expect(page.locator('.catalog-products table')).toBeVisible()
   await expect(page.locator('.catalog-products tbody tr')).toHaveCount(1)
-  await expect(counts.locator('dd')).toHaveText(['3', '4'])
+  await expect(counts.locator('dd')).toHaveText(['3', '0', '4'])
   // Closing and immediately typing must win over any queued native toggle event.
   for (const query of ['Mele', 'Latte']) {
     await toggle.press('Enter')
-    await page.getByLabel('Cerca prodotto, marca o barcode').fill(query)
+    await page.getByLabel('Cerca prodotto, marca, variante o barcode').fill(query)
     await expect(page.locator('.catalog-products table')).toBeVisible()
     await expect(toggle).toContainText('Riduci tabella')
   }
-  await page.getByLabel('Cerca prodotto, marca o barcode').fill('')
+  await page.getByLabel('Cerca prodotto, marca, variante o barcode').fill('')
   await expect(page.getByLabel('Mostra archiviati', { exact: true })).toHaveCount(0)
   await expect(page.locator('.catalog-products tbody tr')).toHaveCount(3)
-  await expect(counts.locator('dd')).toHaveText(['3', '4'])
+  await expect(counts.locator('dd')).toHaveText(['3', '0', '4'])
   const accessibility = await new AxeBuilder({ page })
     .include('#main')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
@@ -2910,12 +2914,12 @@ test('catalogo: ordine iniziale alfabetico e ricerca', async ({ page }) => {
   await page.goto('/catalogo')
   const names = page.locator('tbody tr td:first-child')
   await expect(names).toHaveText(['Farina 00', /Farina fine/, 'Latte intero'])
-  await expect(page.getByRole('columnheader', { name: 'Prodotto', exact: true })).toHaveAttribute(
+  await expect(page.getByRole('columnheader', { name: 'Prodotto Variante', exact: true })).toHaveAttribute(
     'aria-sort',
     'ascending',
   )
   await expect(page.getByLabel('Ordina prodotti', { exact: true })).toHaveCount(0)
-  await page.getByLabel('Cerca prodotto, marca o barcode').fill('farina')
+  await page.getByLabel('Cerca prodotto, marca, variante o barcode').fill('farina')
   await expect(names).toHaveText(['Farina 00', /Farina fine/])
 })
 
@@ -3903,14 +3907,14 @@ test('catalogo prezzi: ordina per nome marca e categoria in entrambe le direzion
   await expect(names).toHaveText(['Acqua', 'Mele', 'Pere'])
   await page.getByRole('button', { name: 'Categoria', exact: true }).click()
   await expect(names).toHaveText(['Mele', 'Pere', 'Acqua'])
-  await page.getByLabel('Cerca prodotto, marca o barcode').fill('Alfa')
+  await page.getByLabel('Cerca prodotto, marca, variante o barcode').fill('Alfa')
   await expect(names).toHaveText(['Mele'])
   await page
     .locator('tr[data-product-id="p1"]')
     .getByRole('button', { name: 'Modifica', exact: true })
     .click()
   await expect(page.locator('input[name="name"]').first()).toHaveValue('Mele')
-  await page.getByLabel('Cerca prodotto, marca o barcode').fill('')
+  await page.getByLabel('Cerca prodotto, marca, variante o barcode').fill('')
   await page.getByRole('button', { name: 'Prodotto', exact: true }).click()
   await page.getByRole('button', { name: 'Prodotto', exact: true }).click()
   await expect(names).toHaveText(['Pere', 'Mele', 'Acqua'])
@@ -4116,4 +4120,42 @@ test('lista compatta: variante nei due prezzi e modifica catalogo esatta con rit
   expect(catalogSaveRequests).toHaveLength(1)
   expect(itemRequests).toHaveLength(1)
   await expect(item.locator('summary')).toBeVisible()
+})
+
+test('catalogo prezzi: riepilogo prezzi, ricerca variante e ogni campo ordinabile', async ({ page }) => {
+  await login(page, false, variantCatalog)
+  await page.goto('/catalogo')
+  const counts = page.getByLabel('Totali del catalogo', { exact: true })
+  await expect(counts.locator('dt')).toHaveText([
+    'Prodotti attivi',
+    'Articoli con almeno un prezzo',
+    'Categorie',
+  ])
+  await expect(counts.locator('dd')).toHaveText(['4', '3', '0'])
+  const search = page.getByLabel('Cerca prodotto, marca, variante o barcode', { exact: true })
+  await search.fill('VANIGLIA yogurt')
+  await expect(page.locator('.catalog-products tbody tr')).toHaveCount(2)
+  await search.fill('CACAO')
+  await expect(page.locator('.catalog-products tbody tr')).toHaveCount(1)
+  await search.fill('')
+  const ids = () =>
+    page
+      .locator('.catalog-products tbody tr')
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-product-id')))
+  await page.getByRole('button', { name: 'Marca', exact: true }).click()
+  for (const name of ['Prodotto', 'Marca', 'Variante', 'Formato', 'Categoria', 'EAN']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    const header = page.getByRole('button', { name, exact: true }).locator('..')
+    await expect(header).toHaveAttribute('aria-sort', 'ascending')
+    await page.getByRole('button', { name, exact: true }).click()
+    await expect(header).toHaveAttribute('aria-sort', 'descending')
+  }
+  await page.getByRole('button', { name: 'Prezzi', exact: true }).click()
+  expect(await ids()).toEqual(['vc', 'vv', 'vb', 'salt'])
+  await page.getByLabel('Prezzo da ordinare', { exact: true }).selectOption('discounted')
+  expect(await ids()).toEqual(['vc', 'vb', 'vv', 'salt'])
+  await page.getByRole('button', { name: 'Prezzi', exact: true }).click()
+  expect(await ids()).toEqual(['vv', 'vb', 'vc', 'salt'])
+  await page.getByLabel('Supermercato per ordinare i prezzi', { exact: true }).selectOption('vs')
+  await expect(counts.locator('dd')).toHaveText(['4', '3', '0'])
 })

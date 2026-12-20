@@ -105,8 +105,19 @@ export function listProductGroups(data: Data) {
 }
 
 export function catalogTotals(data: Data) {
+  const active = catalogProducts(data).filter((entry) => !entry.product.archived_at)
+  const stores = new Set(data.stores.filter((store) => !store.archived_at).map((store) => store.id))
+  const priced = new Set(
+    data.product_prices
+      .filter(
+        (price) =>
+          stores.has(price.store_id) && (price.price_amount != null || price.discounted_price_amount != null),
+      )
+      .map((price) => price.specific_product_id),
+  )
   return {
-    products: catalogProducts(data).filter((entry) => !entry.product.archived_at).length,
+    products: active.length,
+    withPrices: active.filter((entry) => entry.kind === 'specific' && priced.has(entry.product.id)).length,
     categories: data.categories.length,
   }
 }

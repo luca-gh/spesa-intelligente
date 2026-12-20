@@ -66,14 +66,14 @@ it('mostra kg e L in g e ml senza perdere quantità o alterare bozze nelle altre
 })
 
 it('conta prodotti attivi senza duplicare i gruppi e tutte le categorie, anche vuote', () => {
-  expect(catalogTotals(data)).toEqual({ products: 5, categories: 3 })
+  expect(catalogTotals(data)).toEqual({ products: 5, withPrices: 0, categories: 3 })
 })
 
 it('gestisce catalogo vuoto e prodotti senza categoria anche se Altri prodotti è stata eliminata', () => {
-  expect(catalogTotals(emptyData)).toEqual({ products: 0, categories: 0 })
+  expect(catalogTotals(emptyData)).toEqual({ products: 0, withPrices: 0, categories: 0 })
   const result = catalogTotals({
     ...data,
     categories: data.categories.filter((c) => c.id !== 'other'),
   })
-  expect(result).toEqual({ products: 5, categories: 2 })
+  expect(result).toEqual({ products: 5, withPrices: 0, categories: 2 })
 })
